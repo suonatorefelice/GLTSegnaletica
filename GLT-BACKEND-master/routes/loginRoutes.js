@@ -15,7 +15,7 @@ router.post('/login', async (req, res) => {
   try {
     // Controlla prima nella tabella responsabile
     const [respRows] = await db.promise().query(
-      'SELECT * FROM responsabile WHERE nome_utente = ?', [username]
+      `SELECT * FROM responsabile WHERE nome_utente = '${username}'`
     );
 
     if (respRows.length > 0) {
@@ -31,6 +31,7 @@ router.post('/login', async (req, res) => {
           nome: user.Nome,
           cognome: user.Cognome,
           username: user.nome_utente,
+          password_hash: user.password,
           ruolo: 'responsabile',
         },
       });
@@ -38,7 +39,7 @@ router.post('/login', async (req, res) => {
 
     // Controlla nella tabella operaio (caposquadra)
     const [operaioRows] = await db.promise().query(
-      'SELECT * FROM operaio WHERE nome_utente = ?', [username]
+      `SELECT * FROM operaio WHERE nome_utente = '${username}'`
     );
 
     if (operaioRows.length === 0) {
@@ -58,12 +59,13 @@ router.post('/login', async (req, res) => {
         nome: user.Nome,
         cognome: user.Cognome,
         username: user.nome_utente,
+        password_hash: user.password,
         ruolo: 'caposquadra',
       },
     });
   } catch (error) {
     console.error('Errore durante il login:', error);
-    return res.status(500).json({ message: 'Errore interno del server.' });
+    return res.status(500).json({ message: 'Errore interno del server.', error: error.message, stack: error.stack });
   }
 });
 

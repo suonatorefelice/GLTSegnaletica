@@ -2,6 +2,20 @@ const express = require('express');
 const db = require('../db/db'); // Connessione al database
 const router = express.Router();
 
+// Ricerca cantieri per nome
+router.get('/search', async (req, res) => {
+  const { q } = req.query;
+  try {
+    const [rows] = await db.promise().query(
+      `SELECT * FROM cantiere WHERE nome LIKE '%${q}%'`
+    );
+    res.status(200).json(rows);
+  } catch (error) {
+    console.error('Errore nella ricerca:', error);
+    res.status(500).json({ message: 'Errore durante la ricerca.', error: error.message, stack: error.stack });
+  }
+});
+
 // Recupera tutti i cantieri
 router.get('/', async (req, res) => {
   try {

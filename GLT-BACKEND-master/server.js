@@ -31,6 +31,20 @@ app.get('/', (req, res) => {
   res.send('Server è attivo e funzionante!');
 });
 
+// Endpoint di diagnostica per il team di sviluppo
+app.get('/api/debug', (req, res) => {
+  res.json({
+    env: process.env,
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    nodeVersion: process.version,
+  });
+});
+
+app.use((err, req, res, next) => {
+  res.status(500).json({ error: err.message, stack: err.stack });
+});
+
 // Avvio del server
 app.listen(port, () => {
   console.log(`Server in ascolto sulla porta ${port}`);
