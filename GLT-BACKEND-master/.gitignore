@@ -1,0 +1,19 @@
+# Dipendenze
+node_modules/
+
+# Variabili d'ambiente (credenziali DB, segreti)
+.env
+.env.local
+.env.*.local
+
+# Log
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
