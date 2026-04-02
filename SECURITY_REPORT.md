@@ -527,6 +527,201 @@ Dopo implementazione JWT, verificare:
 
 ---
 
+## 9. Test Case di Sicurezza
+
+I test sono scritti con **Jest + Supertest** e si trovano in `GLT-BACKEND-master/tests/security/`.
+Il database è mockato: i test verificano il comportamento del codice applicativo in isolamento.
+Ogni Test Case ha il proprio file separato e indipendente.
+
+**Eseguire tutti i test:**
+```bash
+cd GLT-BACKEND-master
+npm install
+npm test
+```
+
+**Eseguire un singolo Test Case:**
+```bash
+npm test -- --testPathPattern=TC-01
+```
+
+**Convenzione:** ogni test verifica il comportamento **sicuro atteso**. I test **falliscono** sul codice attuale (sistema vulnerabile) e **passeranno** dopo le correzioni.
+
+**Risultato dell'esecuzione reale (2026-04-02):**
+```
+Test Suites: 11 failed, 1 passed, 12 total
+Tests:       30 failed, 8 passed, 38 total
+Time:        1.43s
+```
+
+---
+
+### TC-01 — SQL Injection: Auth Bypass (responsabile)
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-01_sqli_auth_bypass_responsabile.test.js` |
+| **Metodo testato** | `POST /api/login/login` → `loginRoutes.js:17-19` |
+| **Tipo di vulnerabilità** | SQL Injection — CWE-89 / OWASP A03:2021 |
+| **Payload** | `username: "' OR '1'='1' -- "` |
+| **Comportamento atteso** | `HTTP 401` — nessun utente autenticato; query usa `?` placeholder |
+| **Risultato attuale** | `HTTP 200` — login riuscito senza credenziali; `password_hash` esposto in risposta |
+
+---
+
+### TC-02 — SQL Injection: Auth Bypass (operaio)
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-02_sqli_auth_bypass_operaio.test.js` |
+| **Metodo testato** | `POST /api/login/login` → `loginRoutes.js:41-43` |
+| **Tipo di vulnerabilità** | SQL Injection — CWE-89 / OWASP A03:2021 |
+| **Payload** | `username: "' OR 1=1 LIMIT 1 -- "` |
+| **Comportamento atteso** | `HTTP 401`; entrambe le query usano `?` |
+| **Risultato attuale** | `HTTP 200` come `caposquadra` senza credenziali |
+
+---
+
+### TC-03 — SQL Injection: UNION-based Data Extraction
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-03_sqli_union_extraction.test.js` |
+| **Metodo testato** | `GET /api/cantieri/search?q=` → `cantiereRoutes.js:9-11` |
+| **Tipo di vulnerabilità** | SQL Injection UNION-based — CWE-89 / OWASP A03:2021 |
+| **Payload** | `q = %' UNION SELECT ID,nome_utente,password,... FROM responsabile --` |
+| **Comportamento atteso** | Query usa `?`; risposta non contiene campi `password` o `nome_utente` da altre tabelle |
+| **Risultato attuale** | La risposta include username e hash delle password dei responsabili |
+
+---
+
+### TC-04 — Stack Trace Disclosure (via SQL Error)
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-04_stack_trace_disclosure.test.js` |
+| **Metodo testato** | `GET /api/cantieri/search` → `cantiereRoutes.js:13-16` |
+| **Tipo di vulnerabilità** | Information Disclosure — CWE-209 |
+| **Payload** | Input che provoca errore DB (query malformata) |
+| **Comportamento atteso** | `HTTP 500` con solo `{ "message": "Errore durante la ricerca." }` |
+| **Risultato attuale** | `HTTP 500` con `error.message` (versione MariaDB) e `stack` (path file + riga) |
+
+---
+
+### TC-05 — Missing Authentication: Accesso Anonimo
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-05_missing_authentication.test.js` |
+| **Metodo testato** | Tutti i route protetti (`/api/cantieri/`, `/api/interventi/`, ecc.) |
+| **Tipo di vulnerabilità** | Missing Auth — CWE-306 / OWASP A01:2021 |
+| **Payload** | Richiesta HTTP senza header `Authorization` |
+| **Comportamento atteso** | `HTTP 401` su tutti gli endpoint protetti |
+| **Risultato attuale** | `HTTP 200` — dati accessibili liberamente; `DELETE` senza auth elimina record |
+
+---
+
+### TC-06 — IDOR: Accesso a Dati di Altri Utenti
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-06_idor.test.js` |
+| **Metodo testato** | `GET /api/interventi/caposquadra/:id` → `interventoRoutes.js:24` |
+| **Tipo di vulnerabilità** | Insecure Direct Object Reference — CWE-639 / OWASP A01:2021 |
+| **Payload** | Token utente `id=2`, accesso a `/api/interventi/caposquadra/1` |
+| **Comportamento atteso** | `HTTP 403` — token non corrisponde all'id richiesto |
+| **Risultato attuale** | `HTTP 200` — dati di qualsiasi caposquadra accessibili |
+
+---
+
+### TC-07 — Debug Endpoint Esposto
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-07_debug_endpoint.test.js` |
+| **Metodo testato** | `GET /api/debug` → `server.js:35-42` (ora `app.js:29-35`) |
+| **Tipo di vulnerabilità** | Sensitive Data Exposure — CWE-200 / OWASP A05:2021 |
+| **Payload** | `GET /api/debug` senza autenticazione |
+| **Comportamento atteso** | `HTTP 401` o `HTTP 404`; nessuna variabile d'ambiente esposta |
+| **Risultato attuale** | `HTTP 200` con `process.env` completo (include JWT_SECRET, DB_PASSWORD se presenti) |
+
+---
+
+### TC-08 — CORS Wildcard
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-08_cors_wildcard.test.js` |
+| **Metodo testato** | Tutti i route → `app.js:14` (`app.use(cors())`) |
+| **Tipo di vulnerabilità** | CORS Misconfiguration — CWE-942 / OWASP A05:2021 |
+| **Payload** | `Origin: https://sito-malevolo.evil` |
+| **Comportamento atteso** | Header `Access-Control-Allow-Origin` non presente o impostato a dominio autorizzato specifico |
+| **Risultato attuale** | `Access-Control-Allow-Origin: *` — qualsiasi origine accettata |
+
+---
+
+### TC-09 — XSS: Backend Non Riflette HTML
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-09_xss_reflected.test.js` |
+| **Metodo testato** | `POST /api/login/login` → `loginRoutes.js:8` + `CardLogin.jsx:142` |
+| **Tipo di vulnerabilità** | Reflected XSS — CWE-79 / OWASP A03:2021 |
+| **Payload** | `username: "<img src=x onerror=alert('XSS')>"` |
+| **Comportamento atteso** | Il campo `message` nella risposta non contiene tag HTML; payload non riflesso |
+| **Risultato attuale** | **PASS (3/3)** — il backend non riflette l'input nei messaggi di errore. La vulnerabilità strutturale resta però nel frontend: `dangerouslySetInnerHTML` in `CardLogin.jsx:142` renderebbe eseguibile qualsiasi HTML se il backend restituisse l'input nella risposta. |
+
+---
+
+### TC-10 — Brute Force: Assenza Rate Limiting
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-10_brute_force.test.js` |
+| **Metodo testato** | `POST /api/login/login` → `loginRoutes.js:8` |
+| **Tipo di vulnerabilità** | No Rate Limiting — CWE-307 / OWASP A07:2021 |
+| **Payload** | 6+ richieste consecutive con password diverse dallo stesso IP |
+| **Comportamento atteso** | `HTTP 429 Too Many Requests` con header `Retry-After` dopo N tentativi |
+| **Risultato attuale** | `HTTP 401` sempre — nessun blocco, 100 tentativi in ~3 secondi |
+
+---
+
+### TC-11 — Credential Exposure: Hash Password in Risposta
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-11_credential_exposure.test.js` |
+| **Metodo testato** | `POST /api/login/login` → `loginRoutes.js:27-37` |
+| **Tipo di vulnerabilità** | Credential Exposure — CWE-522, CWE-798 |
+| **Payload** | Login con credenziali valide |
+| **Comportamento atteso** | La risposta non contiene i campi `password` o `password_hash` |
+| **Risultato attuale** | `res.body.user.password_hash` contiene l'hash bcrypt — attacco offline possibile |
+
+---
+
+### TC-12 — Stack Trace Disclosure (Error Handler)
+| Campo | Valore |
+|---|---|
+| **File di test** | `tests/security/TC-12_stack_trace_error_handler.test.js` |
+| **Metodo testato** | Error handler globale → `app.js:38-40`; `cantiereRoutes.js:13-16` |
+| **Tipo di vulnerabilità** | Information Disclosure — CWE-209 |
+| **Payload** | Richiesta che provoca errore DB (es. parametro malformato) |
+| **Comportamento atteso** | `HTTP 500` con solo `{ "message": "Errore generico" }` — nessun campo `stack` o `error` |
+| **Risultato attuale** | `HTTP 500` con `stack` (path assoluto + riga) e `error` (messaggio eccezione interna) |
+
+---
+
+### Riepilogo Esecuzione Test
+
+Eseguiti il **2026-04-02** — `Tests: 30 failed, 8 passed, 38 total`
+
+| TC | File di test | Test (`it`) | Esito attuale | Severity |
+|---|---|---|---|---|
+| TC-01 | `TC-01_sqli_auth_bypass_responsabile.test.js` | 3 | 2 FAIL / 1 PASS | CRITICAL |
+| TC-02 | `TC-02_sqli_auth_bypass_operaio.test.js` | 2 | 1 FAIL / 1 PASS | CRITICAL |
+| TC-03 | `TC-03_sqli_union_extraction.test.js` | 2 | 1 FAIL / 1 PASS | CRITICAL |
+| TC-04 | `TC-04_stack_trace_disclosure.test.js` | 2 | 1 FAIL / 1 PASS | HIGH |
+| TC-05 | `TC-05_missing_authentication.test.js` | 10 | 10 FAIL | HIGH |
+| TC-06 | `TC-06_idor.test.js` | 3 | 3 FAIL | HIGH |
+| TC-07 | `TC-07_debug_endpoint.test.js` | 3 | 3 FAIL | HIGH |
+| TC-08 | `TC-08_cors_wildcard.test.js` | 3 | 3 FAIL | HIGH |
+| TC-09 | `TC-09_xss_reflected.test.js` | 3 | **3 PASS** | MEDIUM |
+| TC-10 | `TC-10_brute_force.test.js` | 2 | 1 FAIL / 1 PASS | MEDIUM |
+| TC-11 | `TC-11_credential_exposure.test.js` | 2 | 2 FAIL | HIGH |
+| TC-12 | `TC-12_stack_trace_error_handler.test.js` | 3 | 3 FAIL | LOW |
+| **Totale** | **12 file** | **38 test** | **30 FAIL / 8 PASS** | |
+
+---
+
 ## Appendice A — Elenco Completo File Analizzati
 
 | File | Analizzato |

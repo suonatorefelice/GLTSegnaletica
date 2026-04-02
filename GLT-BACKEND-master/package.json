@@ -1,9 +1,11 @@
 {
   "name": "glt-backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "test": "jest --testPathPattern=tests/security --forceExit",
+    "test:watch": "jest --testPathPattern=tests/security --watch"
   },
   "keywords": [],
   "author": "",
@@ -16,5 +18,14 @@
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.12.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 10000,
+    "verbose": true
   }
 }
