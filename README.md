@@ -42,17 +42,6 @@ npm run dev                 # porta 5173
 
 ---
 
-## Test di Sicurezza
-
-```bash
-cd GLT-BACKEND-master
-npm test
-```
-
-15 suite · 49 test · 0 FAIL
-
----
-
 ## Documentazione
 
 - [Security Report](SECURITY_REPORT.md) — analisi SAST, 12 vulnerabilità identificate e risolte
