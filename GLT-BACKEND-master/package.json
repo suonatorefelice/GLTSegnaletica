@@ -4,8 +4,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "jest --testPathPattern=tests/security --forceExit",
-    "test:watch": "jest --testPathPattern=tests/security --watch"
+    "test": "jest --testPathPattern=tests/ --forceExit",
+    "test:watch": "jest --testPathPattern=tests/ --watch"
   },
   "keywords": [],
   "author": "",
@@ -26,6 +26,7 @@
   "jest": {
     "testEnvironment": "node",
     "testTimeout": 10000,
-    "verbose": true
+    "verbose": true,
+    "setupFiles": ["./tests/setup.js"]
   }
 }
