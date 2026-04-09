@@ -1,22 +1,31 @@
 import React from "react";
 
-function CardDashboard({ id, titolo, progresso, colore, interventi, cantiere, onViewDetail}) {
+function CardDashboard({ titolo, progresso, colore, interventi, cantiere, onViewDetail, onViewIntervento }) {
   return (
     <div style={styles.card}>
       {/* Sezione Testo */}
       <div style={styles.testoContainer}>
-        <h3 style={styles.titolo}>{titolo}</h3>
+        <h3
+          style={styles.titolo}
+          onClick={() => onViewDetail(cantiere)}
+        >
+          {titolo}
+        </h3>
         <ol style={styles.elencoInterventi}>
-          {interventi.map((intervento, index) => (
-            <li key={index} style={styles.listItem}>
-              <a 
-                href={`#${intervento.replace(/\s+/g, "-").toLowerCase()}`} 
-                style={styles.link}
-              >
-                {intervento}
-              </a>
-            </li>
-          ))}
+          {interventi.map((intervento, index) => {
+            const id = typeof intervento === "object" ? intervento.id : null;
+            const descrizione = typeof intervento === "object" ? intervento.descrizione : intervento;
+            return (
+              <li key={id ?? index} style={styles.listItem}>
+                <span
+                  style={{ ...styles.link, cursor: id ? "pointer" : "default" }}
+                  onClick={id ? () => onViewIntervento(id) : undefined}
+                >
+                  {descrizione}
+                </span>
+              </li>
+            );
+          })}
         </ol>
         <button style={styles.button} onClick={() => onViewDetail(cantiere)}>Vedi Cantiere</button>
       </div>
@@ -57,26 +66,28 @@ const styles = {
   titolo: {
     fontSize: "32px",
     fontWeight: "bold",
-    color: "black",
+    color: "#31206e",
     marginTop: "auto",
     marginBottom: "20px",
     marginLeft: "15px",
     textAlign: "left",
+    cursor: "pointer",
+    textDecoration: "underline",
   },
   elencoInterventi: {
     paddingLeft: "20px",
     textAlign: "left",
   },
   listItem: {
-    marginBottom: "8px", // Distanza tra gli elementi
+    marginBottom: "8px",
     fontSize: "18px",
   },
   link: {
     textDecoration: "none",
     fontStyle: "italic",
-    color: "#757575",
+    color: "#31206e",
     lineHeight: "1.8",
-    cursor: "default",
+    cursor: "pointer",
   },
   button: {
     backgroundColor: "#31206e",
@@ -105,13 +116,13 @@ const styles = {
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
-    background: "#31206e", 
+    background: "#31206e",
   },
   progressoVuoto: {
-    width: "60px", // Dimensioni del centro vuoto
+    width: "60px",
     height: "60px",
     borderRadius: "50%",
-    backgroundColor: "white", // Colore dell'interno vuoto
+    backgroundColor: "white",
     position: "absolute",
   },
   progressoTesto: {

@@ -10,6 +10,7 @@ const badgeRespRoutes = require('./routes/badgeRespRoutes');
 const cantiereRoutes = require('./routes/cantiereRoutes'); 
 const interventoRoutes = require('./routes/interventoRoutes');
 const operaiRoutes = require('./routes/operaiRoutes');
+const fotoRoutes = require('./routes/fotoRoutes');
 
 const app = express();
 const port = 5001;
@@ -25,6 +26,7 @@ app.use('/api/badge', badgeRespRoutes);
 app.use('/api/cantieri', cantiereRoutes);
 app.use('/api/interventi', interventoRoutes);
 app.use('/api/operai', operaiRoutes);
+app.use('/api/foto', fotoRoutes);
 
 // Test di connessione al server
 app.get('/', (req, res) => {

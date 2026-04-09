@@ -9,9 +9,24 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { DatePicker } from "@mui/x-date-pickers";
 import "dayjs/locale/en-gb";
 import dayjs from "dayjs";
+import GalleriaFoto from "./GalleriaFoto";
 
-function DettaglioIntervento({ open, onClose, intervento, onModifica, cantieri, operai }) {
-  const [formData, setFormData] = useState({});
+function DettaglioIntervento({ open, onClose, intervento, onModifica, cantieri, operai, readOnlyAssignment = false, canDownload = false }) {
+  const [formData, setFormData] = useState({
+    descrizione: "",
+    carburante: "",
+    data: null,
+    tipo_lavorazione: "orizzontale",
+    inizio_lavoro: "",
+    fine_lavoro: "",
+    automezzo: "",
+    Cantiere: "",
+    Caposquadra: "",
+    stato: "aperto",
+    disco_60: "", disco_90: "", triangolo_60: "", triangolo_90: "", triangolo_120: "",
+    pannello: "", barriera: "", sostegno: "",
+    bidone: "", sacco_perline: "", diluente: "", traccialinea: "",
+  });
 
   useEffect(() => {
     if (intervento) {
@@ -101,7 +116,7 @@ function DettaglioIntervento({ open, onClose, intervento, onModifica, cantieri, 
               <div style={styles.column}>
                 <Typography variant="subtitle1" style={styles.label}>Tipo Lavorazione</Typography>
                 <FormControl fullWidth size="small">
-                  <Select name="tipo_lavorazione" value={formData.tipo_lavorazione} onChange={handleChange}>
+                  <Select name="tipo_lavorazione" value={formData.tipo_lavorazione} onChange={handleChange} disabled={readOnlyAssignment}>
                     <MenuItem value="orizzontale">Orizzontale</MenuItem>
                     <MenuItem value="verticale">Verticale</MenuItem>
                   </Select>
@@ -110,7 +125,7 @@ function DettaglioIntervento({ open, onClose, intervento, onModifica, cantieri, 
               <div style={styles.column}>
                 <Typography variant="subtitle1" style={styles.label}>Stato</Typography>
                 <FormControl fullWidth size="small">
-                  <Select name="stato" value={formData.stato} onChange={handleChange}>
+                  <Select name="stato" value={formData.stato} onChange={handleChange} disabled={readOnlyAssignment}>
                     <MenuItem value="aperto">Aperto</MenuItem>
                     <MenuItem value="chiuso">Chiuso</MenuItem>
                   </Select>
@@ -173,7 +188,7 @@ function DettaglioIntervento({ open, onClose, intervento, onModifica, cantieri, 
               <div style={styles.column}>
                 <Typography variant="subtitle1" style={styles.label}>Cantiere</Typography>
                 <FormControl fullWidth size="small">
-                  <Select name="Cantiere" value={formData.Cantiere} onChange={handleChange}>
+                  <Select name="Cantiere" value={formData.Cantiere} onChange={handleChange} disabled={readOnlyAssignment}>
                     {cantieri.map((c) => (
                       <MenuItem key={c.ID} value={c.ID}>{c.nome}</MenuItem>
                     ))}
@@ -183,7 +198,7 @@ function DettaglioIntervento({ open, onClose, intervento, onModifica, cantieri, 
               <div style={styles.column}>
                 <Typography variant="subtitle1" style={styles.label}>Caposquadra</Typography>
                 <FormControl fullWidth size="small">
-                  <Select name="Caposquadra" value={formData.Caposquadra} onChange={handleChange}>
+                  <Select name="Caposquadra" value={formData.Caposquadra} onChange={handleChange} disabled={readOnlyAssignment}>
                     {operai.map((o) => (
                       <MenuItem key={o.ID} value={o.ID}>{o.Nome} {o.Cognome}</MenuItem>
                     ))}
@@ -255,6 +270,9 @@ function DettaglioIntervento({ open, onClose, intervento, onModifica, cantieri, 
                 </div>
               </>
             )}
+
+            {/* Sezione Foto */}
+            <GalleriaFoto interventoId={intervento?.ID} canDownload={canDownload} />
           </div>
         </LocalizationProvider>
 

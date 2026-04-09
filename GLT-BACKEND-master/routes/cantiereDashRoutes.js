@@ -16,7 +16,7 @@ router.get('/', async (req, res) => {
     const cantieriConInterventi = await Promise.all(
       cantieri.map(async (cantiere) => {
         const [interventi] = await db.promise().query(`
-          SELECT descrizione, stato
+          SELECT ID, descrizione, stato
           FROM intervento
           WHERE Cantiere = ?
         `, [cantiere.ID]);
@@ -29,7 +29,7 @@ router.get('/', async (req, res) => {
 
         return {
           ...cantiere,
-          interventi: interventi.map((i) => i.descrizione),
+          interventi: interventi.map((i) => ({ id: i.ID, descrizione: i.descrizione })),
           progresso,
         };
       })
