@@ -23,7 +23,7 @@ Sono stati creati **9 nuovi test di sicurezza** (TC-45 → TC-53) che verificano
 | Risorsa | C | R | U | D | Note |
 |---------|---|---|---|---|------|
 | Cantieri | ✅ | ✅ | ✅ | ✅ | CRUD completo |
-| Interventi | ✅ | ✅ | ❌ | ✅ | Non può modificare (U) |
+| Interventi | ✅ | ✅ | ✅ | ✅ | CRUD completo |
 | Operai | ❌ | ✅ | ❌ | ❌ | Solo lettura |
 
 ### Caposquadra (ID: 10...)

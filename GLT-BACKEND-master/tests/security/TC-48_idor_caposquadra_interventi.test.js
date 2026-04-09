@@ -25,6 +25,11 @@ const app = require('../../app');
 beforeEach(() => jest.clearAllMocks());
 
 describe('TC-48 — IDOR: Caposquadra accede interventi altrui', () => {
+  const tokenResponsabile = jwt.sign(
+    { id: 1, ruolo: 'responsabile' },
+    process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only'
+  );
+
   const tokenCaposquadra1 = jwt.sign(
     { id: 10, ruolo: 'caposquadra' },
     process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only'
@@ -199,6 +204,145 @@ describe('TC-48 — IDOR: Caposquadra accede interventi altrui', () => {
         // Se ritorna 200, verifichiamo almeno che i dati non siano esposti
         console.warn('WARNING: GET /api/interventi/:id senza RBAC - potrebbe esporre dati');
       }
+    });
+  });
+
+  // ==================== RBAC: Responsabile DEVE poter modificare interventi di chiunque ====================
+  describe('PUT /api/interventi/:id - Responsabile override IDOR', () => {
+    const interventoData = {
+      descrizione: 'Modificato da responsabile',
+      carburante: 15.5,
+      data: '2026-04-09',
+      tipo_lavorazione: 'posizionamento',
+      inizio_lavoro: '09:00',
+      fine_lavoro: '17:00',
+      automezzo: 'Furgone responsabile',
+      Cantiere: 5,
+      Caposquadra: 10,
+      stato: 'aperto',
+      disco_60: 6,
+      disco_90: 8
+    };
+
+    it('responsabile DEVE poter modificare intervento assegnato a caposquadra1', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const res = await request(app)
+        .put('/api/interventi/101')
+        .set('Authorization', `Bearer ${tokenResponsabile}`)
+        .send(interventoData);
+
+      expect(res.status).toBe(200);
+      expect(res.body.message).toContain('successo') || expect(res.status).toBe(200);
+    });
+
+    it('responsabile DEVE poter modificare intervento assegnato a caposquadra2', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const res = await request(app)
+        .put('/api/interventi/201')
+        .set('Authorization', `Bearer ${tokenResponsabile}`)
+        .send(interventoData);
+
+      expect(res.status).toBe(200);
+    });
+
+    it('responsabile DEVE poter modificare intervento di qualsiasi caposquadra (diversi ID)', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const interventiIds = [101, 201, 301, 401];
+      
+      for (const interventiId of interventiIds) {
+        const res = await request(app)
+          .put(`/api/interventi/${interventiId}`)
+          .set('Authorization', `Bearer ${tokenResponsabile}`)
+          .send(interventoData);
+
+        expect(res.status).toBe(200);
+      }
+    });
+
+    it('responsabile PUÒ cambiare il Caposquadra assegnato a un intervento', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const dataRiassegna = {
+        ...interventoData,
+        Caposquadra: 20  // Riassegna da capo1 a capo2
+      };
+
+      const res = await request(app)
+        .put('/api/interventi/101')
+        .set('Authorization', `Bearer ${tokenResponsabile}`)
+        .send(dataRiassegna);
+
+      expect(res.status).toBe(200);
+    });
+
+    it('responsabile PUÒ cambiare lo stato di un intervento', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const dataChiudi = {
+        ...interventoData,
+        stato: 'chiuso'
+      };
+
+      const res = await request(app)
+        .put('/api/interventi/101')
+        .set('Authorization', `Bearer ${tokenResponsabile}`)
+        .send(dataChiudi);
+
+      expect(res.status).toBe(200);
+    });
+
+    it('responsabile PUÒ cambiare il Cantiere di un intervento', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const dataCantiere = {
+        ...interventoData,
+        Cantiere: 999  // Cambia cantiere
+      };
+
+      const res = await request(app)
+        .put('/api/interventi/101')
+        .set('Authorization', `Bearer ${tokenResponsabile}`)
+        .send(dataCantiere);
+
+      expect(res.status).toBe(200);
+    });
+  });
+
+  // ==================== DELETE: RBAC Responsabile ====================
+  describe('DELETE /api/interventi/:id - Responsabile privileges', () => {
+    it('responsabile DEVE poter eliminare intervento di caposquadra1', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const res = await request(app)
+        .delete('/api/interventi/101')
+        .set('Authorization', `Bearer ${tokenResponsabile}`);
+
+      expect(res.status).toBe(200);
+    });
+
+    it('responsabile DEVE poter eliminare intervento di caposquadra2', async () => {
+      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+
+      const res = await request(app)
+        .delete('/api/interventi/201')
+        .set('Authorization', `Bearer ${tokenResponsabile}`);
+
+      expect(res.status).toBe(200);
+    });
+
+    it('caposquadra1 NON PUÒ eliminare intervento di caposquadra2', async () => {
+      mockQuery.mockResolvedValue([
+        [{ ID: 201, Caposquadra: 20, Cantiere: 5 }]  // Intervento di capo2
+      ]);
+
+      const res = await request(app)
+        .delete('/api/interventi/201')
+        .set('Authorization', `Bearer ${tokenCaposquadra1}`);
+
+      expect([401, 403, 404]).toContain(res.status);
     });
   });
 
