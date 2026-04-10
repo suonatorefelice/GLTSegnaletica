@@ -121,6 +121,7 @@ function CardIntervento({ intervento, onDelete, onUpdate, cantieri, operai }) {
           }}
           cantieri={cantieri}
           operai={operai}
+          canDownload={true}
         />
       )}
     </div>

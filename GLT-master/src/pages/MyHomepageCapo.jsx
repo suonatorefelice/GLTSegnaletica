@@ -145,6 +145,7 @@ function MyHomepageCapo() {
           onModifica={handleUpdate}
           cantieri={cantieri}
           operai={operai}
+          readOnlyAssignment={true}
         />
       )}
 
