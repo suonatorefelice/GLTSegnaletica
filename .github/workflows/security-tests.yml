@@ -78,7 +78,7 @@ jobs:
           const skippedTests = [];
 
           for (const suite of data.testResults) {
-            for (const t of suite.testResults) {
+            for (const t of (suite.assertionResults || [])) {
               if (t.status === 'passed')  passed++;
               else if (t.status === 'failed') {
                 failed++;
