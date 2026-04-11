@@ -1,163 +1,217 @@
 const express = require('express');
-const db = require('../db/db');
+const db      = require('../db/db');
+const { requireAuth, requireRole } = require('../middleware/auth');
+
 const router = express.Router();
 
-// Recupera tutti gli interventi con info cantiere e caposquadra
-router.get('/', async (req, res) => {
+// GET / — solo responsabile, filtro per cantieri propri — FIX V-13, V-19
+router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
   try {
-    const query = `
-      SELECT i.*, c.nome AS nomeCantiere, o.Nome AS nomeCaposquadra, o.Cognome AS cognomeCaposquadra
-      FROM intervento i
-      LEFT JOIN cantiere c ON i.Cantiere = c.ID
-      LEFT JOIN operaio o ON i.Caposquadra = o.ID
-      ORDER BY i.data DESC
-    `;
-    const [rows] = await db.promise().query(query);
+    const [rows] = await db.promise().query(
+      `SELECT i.ID, i.descrizione, i.stato, i.data, i.tipo_lavorazione,
+              i.inizio_lavoro, i.fine_lavoro, i.automezzo, i.carburante,
+              i.Cantiere, i.Caposquadra,
+              c.nome AS nomeCantiere,
+              o.Nome AS nomeCaposquadra, o.Cognome AS cognomeCaposquadra
+       FROM intervento i
+       LEFT JOIN cantiere c ON i.Cantiere = c.ID
+       LEFT JOIN operaio o ON i.Caposquadra = o.ID
+       WHERE c.Responsabile = ?
+       ORDER BY i.data DESC`,
+      [req.user.id]
+    );
     res.status(200).json(rows);
   } catch (error) {
-    console.error('Errore nel recupero degli interventi:', error);
+    console.error('Errore nel recupero degli interventi:', error.code);
     res.status(500).json({ message: 'Errore durante il recupero degli interventi.' });
   }
 });
 
-// Recupera interventi assegnati a un caposquadra specifico, raggruppati per cantiere
-router.get('/caposquadra/:id', async (req, res) => {
-  const { id } = req.params;
+// GET /caposquadra/:id — FIX V-15 (IDOR check) + V-19
+router.get('/caposquadra/:id', requireAuth, requireRole('responsabile', 'caposquadra'), async (req, res) => {
+  const targetId = parseInt(req.params.id, 10);
+
+  // FIX V-15: caposquadra può vedere solo i propri interventi
+  if (req.user.ruolo === 'caposquadra' && req.user.id !== targetId) {
+    return res.status(403).json({ message: 'Accesso non autorizzato.' });
+  }
+
   try {
-    const query = `
-      SELECT i.*, c.nome AS nomeCantiere
-      FROM intervento i
-      LEFT JOIN cantiere c ON i.Cantiere = c.ID
-      WHERE i.Caposquadra = ?
-      ORDER BY c.nome, i.data DESC
-    `;
-    const [rows] = await db.promise().query(query, [id]);
+    const [rows] = await db.promise().query(
+      `SELECT i.ID, i.descrizione, i.stato, i.data, i.tipo_lavorazione,
+              i.inizio_lavoro, i.fine_lavoro, i.automezzo, i.carburante,
+              c.nome AS nomeCantiere
+       FROM intervento i
+       LEFT JOIN cantiere c ON i.Cantiere = c.ID
+       WHERE i.Caposquadra = ?
+       ORDER BY c.nome, i.data DESC`,
+      [targetId]
+    );
     res.status(200).json(rows);
   } catch (error) {
-    console.error('Errore nel recupero degli interventi del caposquadra:', error);
+    console.error('Errore nel recupero degli interventi del caposquadra:', error.code);
     res.status(500).json({ message: 'Errore durante il recupero degli interventi.' });
   }
 });
 
-// Recupera tutti gli interventi per un cantiere specifico
-router.get('/:id/interventi', async (req, res) => {
+// GET /:id/interventi — FIX V-19 + ownership cantiere
+router.get('/:id/interventi', requireAuth, requireRole('responsabile'), async (req, res) => {
   const { id } = req.params;
   try {
-    const query = 'SELECT * FROM intervento WHERE Cantiere = ?';
-    const [rows] = await db.promise().query(query, [id]);
+    const [cantiereRows] = await db.promise().query(
+      'SELECT ID FROM cantiere WHERE ID = ? AND Responsabile = ?',
+      [id, req.user.id]
+    );
+    if (cantiereRows.length === 0) {
+      return res.status(404).json({ message: 'Cantiere non trovato.' });
+    }
+    const [rows] = await db.promise().query(
+      'SELECT ID, descrizione, stato, data, tipo_lavorazione FROM intervento WHERE Cantiere = ?',
+      [id]
+    );
     res.status(200).json(rows);
   } catch (error) {
-    console.error('Errore nel recupero degli interventi:', error);
+    console.error('Errore nel recupero degli interventi:', error.code);
     res.status(500).json({ message: 'Errore durante il recupero degli interventi.' });
   }
 });
 
-// Recupera un intervento specifico
-router.get('/:id', async (req, res) => {
+// GET /:id — FIX V-15 (IDOR per caposquadra) + V-19
+router.get('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), async (req, res) => {
   const { id } = req.params;
   try {
-    const query = `
-      SELECT i.*, c.nome AS nomeCantiere, o.Nome AS nomeCaposquadra, o.Cognome AS cognomeCaposquadra
-      FROM intervento i
-      LEFT JOIN cantiere c ON i.Cantiere = c.ID
-      LEFT JOIN operaio o ON i.Caposquadra = o.ID
-      WHERE i.ID = ?
-    `;
-    const [rows] = await db.promise().query(query, [id]);
+    const [rows] = await db.promise().query(
+      `SELECT i.ID, i.descrizione, i.stato, i.data, i.tipo_lavorazione,
+              i.inizio_lavoro, i.fine_lavoro, i.automezzo, i.carburante,
+              i.Cantiere, i.Caposquadra,
+              c.nome AS nomeCantiere,
+              o.Nome AS nomeCaposquadra, o.Cognome AS cognomeCaposquadra
+       FROM intervento i
+       LEFT JOIN cantiere c ON i.Cantiere = c.ID
+       LEFT JOIN operaio o ON i.Caposquadra = o.ID
+       WHERE i.ID = ?`,
+      [id]
+    );
     if (rows.length === 0) {
       return res.status(404).json({ message: 'Intervento non trovato.' });
     }
+    // FIX V-15: caposquadra vede solo i propri interventi
+    if (req.user.ruolo === 'caposquadra' && rows[0].Caposquadra !== req.user.id) {
+      return res.status(403).json({ message: 'Accesso non autorizzato.' });
+    }
     res.status(200).json(rows[0]);
   } catch (error) {
-    console.error("Errore nel recupero dell'intervento:", error);
+    console.error("Errore nel recupero dell'intervento:", error.code);
     res.status(500).json({ message: "Errore durante il recupero dell'intervento." });
   }
 });
 
-// Crea un nuovo intervento
-router.post('/', async (req, res) => {
+// POST / — FIX V-13 (solo responsabile) + V-19
+router.post('/', requireAuth, requireRole('responsabile'), async (req, res) => {
   const {
-    descrizione, carburante, data, tipo_lavorazione, inizio_lavoro, fine_lavoro,
-    automezzo, Cantiere, Caposquadra, stato,
-    disco_60, disco_90, triangolo_60, triangolo_90, triangolo_120, pannello, barriera, sostegno,
-    bidone, sacco_perline, diluente, traccialinea
+    descrizione, carburante, data, tipo_lavorazione,
+    inizio_lavoro, fine_lavoro, automezzo,
+    Cantiere, Caposquadra, stato,
+    disco_60, disco_90, triangolo_60, triangolo_90, triangolo_120,
+    pannello, barriera, sostegno,
+    bidone, sacco_perline, diluente, traccialinea,
   } = req.body;
 
   try {
-    const query = `
-      INSERT INTO intervento
-        (descrizione, carburante, data, tipo_lavorazione, inizio_lavoro, fine_lavoro,
-         automezzo, Cantiere, Caposquadra, stato,
-         disco_60, disco_90, triangolo_60, triangolo_90, triangolo_120, pannello, barriera, sostegno,
-         bidone, sacco_perline, diluente, traccialinea)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-    const [result] = await db.promise().query(query, [
-      descrizione, carburante || null, data, tipo_lavorazione, inizio_lavoro || null, fine_lavoro || null,
-      automezzo || null, Cantiere, Caposquadra, stato || 'aperto',
-      disco_60 || null, disco_90 || null, triangolo_60 || null, triangolo_90 || null, triangolo_120 || null,
-      pannello || null, barriera || null, sostegno || null,
-      bidone || null, sacco_perline || null, diluente || null, traccialinea || null
-    ]);
+    const [result] = await db.promise().query(
+      `INSERT INTO intervento
+         (descrizione, carburante, data, tipo_lavorazione, inizio_lavoro, fine_lavoro,
+          automezzo, Cantiere, Caposquadra, stato,
+          disco_60, disco_90, triangolo_60, triangolo_90, triangolo_120,
+          pannello, barriera, sostegno,
+          bidone, sacco_perline, diluente, traccialinea)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        descrizione, carburante || null, data, tipo_lavorazione,
+        inizio_lavoro || null, fine_lavoro || null, automezzo || null,
+        Cantiere, Caposquadra, stato || 'aperto',
+        disco_60 || null, disco_90 || null, triangolo_60 || null,
+        triangolo_90 || null, triangolo_120 || null,
+        pannello || null, barriera || null, sostegno || null,
+        bidone || null, sacco_perline || null, diluente || null, traccialinea || null,
+      ]
+    );
     res.status(201).json({ message: 'Intervento creato con successo', interventoId: result.insertId });
   } catch (error) {
-    console.error("Errore durante la creazione dell'intervento:", error);
-    res.status(500).json({ message: 'Errore interno del server' });
+    console.error("Errore durante la creazione dell'intervento:", error.code);
+    res.status(500).json({ message: 'Errore interno del server.' });
   }
 });
 
-// Aggiorna un intervento
-router.put('/:id', async (req, res) => {
+// PUT /:id — FIX V-14 (whitelist, no Cantiere/Caposquadra nel SET) + V-15 (IDOR) + V-19
+router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), async (req, res) => {
   const { id } = req.params;
-  const {
-    descrizione, carburante, data, tipo_lavorazione, inizio_lavoro, fine_lavoro,
-    automezzo, Cantiere, Caposquadra, stato,
-    disco_60, disco_90, triangolo_60, triangolo_90, triangolo_120, pannello, barriera, sostegno,
-    bidone, sacco_perline, diluente, traccialinea
-  } = req.body;
 
   try {
-    const query = `
-      UPDATE intervento SET
-        descrizione = ?, carburante = ?, data = ?, tipo_lavorazione = ?,
-        inizio_lavoro = ?, fine_lavoro = ?, automezzo = ?,
-        Cantiere = ?, Caposquadra = ?, stato = ?,
-        disco_60 = ?, disco_90 = ?, triangolo_60 = ?, triangolo_90 = ?, triangolo_120 = ?,
-        pannello = ?, barriera = ?, sostegno = ?,
-        bidone = ?, sacco_perline = ?, diluente = ?, traccialinea = ?
-      WHERE ID = ?
-    `;
-    const [result] = await db.promise().query(query, [
-      descrizione, carburante || null, data, tipo_lavorazione,
-      inizio_lavoro || null, fine_lavoro || null, automezzo || null,
-      Cantiere, Caposquadra, stato,
-      disco_60 || null, disco_90 || null, triangolo_60 || null, triangolo_90 || null, triangolo_120 || null,
-      pannello || null, barriera || null, sostegno || null,
-      bidone || null, sacco_perline || null, diluente || null, traccialinea || null,
-      id
-    ]);
+    const [rows] = await db.promise().query(
+      'SELECT ID, Caposquadra, Cantiere FROM intervento WHERE ID = ?',
+      [id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'Intervento non trovato.' });
+    }
+
+    // FIX V-15: caposquadra può modificare solo i propri interventi
+    if (req.user.ruolo === 'caposquadra' && rows[0].Caposquadra !== req.user.id) {
+      return res.status(403).json({ message: 'Accesso non autorizzato.' });
+    }
+
+    // FIX V-14: whitelist — Cantiere e Caposquadra NON sono nel SET
+    const {
+      descrizione, carburante, data, tipo_lavorazione,
+      inizio_lavoro, fine_lavoro, automezzo, stato,
+      disco_60, disco_90, triangolo_60, triangolo_90, triangolo_120,
+      pannello, barriera, sostegno,
+      bidone, sacco_perline, diluente, traccialinea,
+    } = req.body;
+
+    const [result] = await db.promise().query(
+      `UPDATE intervento SET
+         descrizione = ?, carburante = ?, data = ?, tipo_lavorazione = ?,
+         inizio_lavoro = ?, fine_lavoro = ?, automezzo = ?, stato = ?,
+         disco_60 = ?, disco_90 = ?, triangolo_60 = ?, triangolo_90 = ?, triangolo_120 = ?,
+         pannello = ?, barriera = ?, sostegno = ?,
+         bidone = ?, sacco_perline = ?, diluente = ?, traccialinea = ?
+       WHERE ID = ?`,
+      [
+        descrizione, carburante || null, data, tipo_lavorazione,
+        inizio_lavoro || null, fine_lavoro || null, automezzo || null, stato,
+        disco_60 || null, disco_90 || null, triangolo_60 || null,
+        triangolo_90 || null, triangolo_120 || null,
+        pannello || null, barriera || null, sostegno || null,
+        bidone || null, sacco_perline || null, diluente || null, traccialinea || null,
+        id,
+      ]
+    );
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'Intervento non trovato.' });
     }
     res.status(200).json({ message: 'Intervento aggiornato con successo!' });
   } catch (error) {
-    console.error("Errore durante l'aggiornamento dell'intervento:", error);
+    console.error("Errore durante l'aggiornamento dell'intervento:", error.code);
     res.status(500).json({ message: "Errore durante l'aggiornamento dell'intervento." });
   }
 });
 
-// Elimina un intervento
-router.delete('/:id', async (req, res) => {
+// DELETE /:id — FIX V-19, solo responsabile
+router.delete('/:id', requireAuth, requireRole('responsabile'), async (req, res) => {
   const { id } = req.params;
   try {
-    const query = 'DELETE FROM intervento WHERE ID = ?';
-    const [result] = await db.promise().query(query, [id]);
+    const [result] = await db.promise().query(
+      'DELETE FROM intervento WHERE ID = ?',
+      [id]
+    );
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'Intervento non trovato.' });
     }
     res.status(200).json({ message: 'Intervento eliminato con successo!' });
   } catch (error) {
-    console.error("Errore nella cancellazione dell'intervento:", error);
+    console.error("Errore nella cancellazione dell'intervento:", error.code);
     res.status(500).json({ message: "Errore durante l'eliminazione dell'intervento." });
   }
 });

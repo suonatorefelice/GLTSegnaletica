@@ -1,10 +1,12 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
-const db = require('../db/db');
+const bcrypt  = require('bcryptjs');
+const jwt     = require('jsonwebtoken');
+const db      = require('../db/db');
 
-const router = express.Router();
+const router     = express.Router();
+const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only';
 
-// API per il login (responsabile e caposquadra)
+// POST /api/login/login
 router.post('/login', async (req, res) => {
   const { username, password } = req.body;
 
@@ -13,9 +15,10 @@ router.post('/login', async (req, res) => {
   }
 
   try {
-    // Controlla prima nella tabella responsabile
+    // FIX V-01: prepared statement — no string interpolation
     const [respRows] = await db.promise().query(
-      `SELECT * FROM responsabile WHERE nome_utente = '${username}'`
+      'SELECT ID, Nome, Cognome, nome_utente, password FROM responsabile WHERE nome_utente = ?',
+      [username]
     );
 
     if (respRows.length > 0) {
@@ -24,22 +27,30 @@ router.post('/login', async (req, res) => {
       if (!isPasswordValid) {
         return res.status(401).json({ message: 'Credenziali non valide' });
       }
+      // FIX V-06: genera JWT con id e ruolo
+      const token = jwt.sign(
+        { id: user.ID, ruolo: 'responsabile' },
+        JWT_SECRET,
+        { expiresIn: '8h' }
+      );
+      // FIX: password_hash rimosso dalla response
       return res.status(200).json({
         message: 'Login effettuato con successo!',
+        token,
         user: {
-          id: user.ID,
-          nome: user.Nome,
-          cognome: user.Cognome,
+          id:       user.ID,
+          nome:     user.Nome,
+          cognome:  user.Cognome,
           username: user.nome_utente,
-          password_hash: user.password,
-          ruolo: 'responsabile',
+          ruolo:    'responsabile',
         },
       });
     }
 
-    // Controlla nella tabella operaio (caposquadra)
+    // FIX V-01: prepared statement per operaio/caposquadra
     const [operaioRows] = await db.promise().query(
-      `SELECT * FROM operaio WHERE nome_utente = '${username}'`
+      'SELECT ID, Nome, Cognome, nome_utente, password FROM operaio WHERE nome_utente = ?',
+      [username]
     );
 
     if (operaioRows.length === 0) {
@@ -52,20 +63,27 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ message: 'Credenziali non valide' });
     }
 
+    const token = jwt.sign(
+      { id: user.ID, ruolo: 'caposquadra' },
+      JWT_SECRET,
+      { expiresIn: '8h' }
+    );
     return res.status(200).json({
       message: 'Login effettuato con successo!',
+      token,
       user: {
-        id: user.ID,
-        nome: user.Nome,
-        cognome: user.Cognome,
+        id:       user.ID,
+        nome:     user.Nome,
+        cognome:  user.Cognome,
         username: user.nome_utente,
-        password_hash: user.password,
-        ruolo: 'caposquadra',
+        ruolo:    'caposquadra',
       },
     });
+
   } catch (error) {
-    console.error('Errore durante il login:', error);
-    return res.status(500).json({ message: 'Errore interno del server.', error: error.message, stack: error.stack });
+    // FIX V-10: nessun stack trace esposto
+    console.error('Errore durante il login:', error.code || error.message);
+    return res.status(500).json({ message: 'Errore interno del server.' });
   }
 });
 
