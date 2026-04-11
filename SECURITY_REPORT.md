@@ -1,6 +1,6 @@
 # Security Report — GLT Segnaletica
-**Versione:** 2.0
-**Data:** 2026-04-10
+**Versione:** 4.0
+**Data:** 2026-04-11
 **Classificazione:** RISERVATO — USO INTERNO
 **Autore:** [TODO: inserire nome analista]
 **Revisore:** [TODO: inserire nome revisore]
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-L'applicazione **GLT Segnaletica** è una web application full-stack per la gestione di cantieri stradali e interventi di segnaletica temporanea. L'analisi statica del codice sorgente (SAST), combinata con i test di sicurezza dinamici su RBAC/IDOR e copertura dei route minori, ha identificato **20 vulnerabilità** distribuite come segue:
+L'applicazione **GLT Segnaletica** è una web application full-stack per la gestione di cantieri stradali e interventi di segnaletica temporanea. L'analisi statica del codice sorgente (SAST), combinata con i test di sicurezza dinamici su RBAC/IDOR, copertura dei route minori e la nuova fase di test funzionale/regressione, ha identificato **20 vulnerabilità** distribuite come segue:
 
 | Severity | Conteggio |
 |----------|-----------|
@@ -47,7 +47,9 @@ Le criticità più gravi sono:
 ### Metodologia applicata
 - **SAST (Static Application Security Testing):** revisione manuale del codice sorgente.
 - **Threat Modeling:** analisi degli entry point e dei flussi di dati.
-- **Unit security testing:** suite Jest + Supertest in `GLT-BACKEND-master/tests/security/` (TC-01…TC-74).
+- **Unit security testing (Fase 1):** suite Jest + Supertest in `GLT-BACKEND-master/tests/security/` (TC-01…TC-74) — injection, RBAC/IDOR, route minori, app hardening.
+- **Unit testing funzionale e di validazione (Fase 2):** suite ampliata TC-75…TC-125 — happy path, input validation, edge case, performance, frontend-backend integration, regression post-fix.
+- **Security testing approfondito (Fase 3):** suite TC-126…TC-175 — JWT attacks (alg:none, key confusion, kid injection), SQLi dedicata, IDOR avanzato, file upload security (path traversal, polyglot, MIME spoofing, EXIF), edge case business logic, data exposure, debug endpoint, wildcard abuse.
 - **Reference:** OWASP Top 10 2021, CWE/SANS Top 25.
 
 ### Metodologia da completare
@@ -533,12 +535,18 @@ npm test
 
 **Eseguire un singolo gruppo:**
 ```bash
-npm test -- --testPathPattern=TC-5   # foto / badge
-npm test -- --testPathPattern=TC-6   # dashboard / operai
-npm test -- --testPathPattern=TC-7   # error handler / app hardening
+npm test -- --testPathPattern=TC-5    # foto / badge
+npm test -- --testPathPattern=TC-6    # dashboard / operai
+npm test -- --testPathPattern=TC-7    # error handler / app hardening
+npm test -- --testPathPattern=TC-7[5-9]  # happy path
+npm test -- --testPathPattern=TC-8    # input validation
+npm test -- --testPathPattern=TC-9    # edge case (boundary)
+npm test -- --testPathPattern=TC-10   # edge case + performance
+npm test -- --testPathPattern=TC-11   # integration
+npm test -- --testPathPattern=TC-12   # regression
 ```
 
-**Convenzione:** ogni test verifica il **comportamento sicuro atteso**. I test **falliscono** sul codice attuale (sistema vulnerabile) e **passeranno** dopo le correzioni.
+**Convenzione:** i test TC-01…TC-74 verificano il **comportamento sicuro atteso** e **falliscono** sul codice attuale (sistema vulnerabile) — passeranno dopo le correzioni. I test TC-75…TC-125 verificano funzionalità positive, validazione e regressione — alcuni passeranno già, altri documentano feature da implementare.
 
 ### 8.1 Indice dei Test Case
 
@@ -610,7 +618,7 @@ npm test -- --testPathPattern=TC-7   # error handler / app hardening
 | TC-52 | `TC-52_authentication_missing.test.js` | V-19 | CRITICAL |
 | TC-53 | `TC-53_workflow_e2e.test.js` | happy path | MEDIUM |
 
-#### Gruppo D — Copertura route minori e app hardening (TC-54..TC-74, nuovi in v2.0)
+#### Gruppo D — Copertura route minori e app hardening (TC-54..TC-74, v2.0)
 
 | TC | File | Vuln mappata | Severity |
 |---|---|---|---|
@@ -636,11 +644,170 @@ npm test -- --testPathPattern=TC-7   # error handler / app hardening
 | TC-73 | `TC-73_cors_preflight.test.js` | V-05 | HIGH |
 | TC-74 | `TC-74_body_size_limit.test.js` | DoS / memory | MEDIUM |
 
+#### Gruppo E — Happy Path Functional (TC-75..TC-85, v3.0)
+
+| TC | File | Descrizione | Categoria |
+|---|---|---|---|
+| TC-75 | `TC-75_login_responsabile_success.test.js` | Login responsabile OK, token valido | Auth Happy Path |
+| TC-76 | `TC-76_login_caposquadra_success.test.js` | Login caposquadra con fallback logic | Auth Happy Path |
+| TC-77 | `TC-77_cantieri_get_responsabile_list.test.js` | GET cantieri con ownership filter | Cantieri Read |
+| TC-78 | `TC-78_cantieri_post_create_success.test.js` | POST cantiere — Responsabile dal token | Cantieri Create |
+| TC-79 | `TC-79_cantieri_put_update_own.test.js` | PUT cantiere proprio + whitelist | Cantieri Update |
+| TC-80 | `TC-80_cantieri_delete_own.test.js` | DELETE cantiere proprio con ownership | Cantieri Delete |
+| TC-81 | `TC-81_interventi_post_create_success.test.js` | POST intervento con verifica cantiere | Interventi Create |
+| TC-82 | `TC-82_interventi_get_caposquadra_own.test.js` | GET interventi propri caposquadra | Interventi Read |
+| TC-83 | `TC-83_interventi_put_caposquadra_update.test.js` | PUT intervento whitelist campi workflow | Interventi Update |
+| TC-84 | `TC-84_dashboard_responsabile_progresso.test.js` | Dashboard con calcolo progresso | Dashboard |
+| TC-85 | `TC-85_operai_get_list_responsabile.test.js` | GET operai senza campi sensibili | Operai Read |
+
+#### Gruppo F — Input Validation (TC-86..TC-95, v3.0)
+
+| TC | File | Descrizione |
+|---|---|---|
+| TC-86 | `TC-86_validation_cantiere_required_fields.test.js` | Campi obbligatori POST cantiere |
+| TC-87 | `TC-87_validation_date_format_timezone.test.js` | Formato date YYYY-MM-DD e orari HH:MM |
+| TC-88 | `TC-88_validation_numeric_fields.test.js` | Range numeri (carburante > 0, dischi >= 0) |
+| TC-89 | `TC-89_validation_string_length.test.js` | Max length: nome 255, descrizione 1000 |
+| TC-90 | `TC-90_validation_special_chars_xss.test.js` | Sanitizzazione tag HTML/script |
+| TC-91 | `TC-91_validation_email_format.test.js` | Email RFC 5322 *(skip — endpoint futuro)* |
+| TC-92 | `TC-92_validation_enum_fields.test.js` | Enum stato (aperto/chiuso), tipo_lavorazione |
+| TC-93 | `TC-93_validation_boolean_fields.test.js` | Campi boolean: solo true/false |
+| TC-94 | `TC-94_validation_url_params_numeric.test.js` | :id deve essere intero > 0 |
+| TC-95 | `TC-95_validation_csrf_token.test.js` | CSRF *(skip — app usa JWT stateless)* |
+
+#### Gruppo G — Edge Case & Constraint Violations (TC-96..TC-105, v3.0)
+
+| TC | File | Descrizione |
+|---|---|---|
+| TC-96 | `TC-96_edge_case_empty_results.test.js` | 0 risultati → 200 array vuoto, non 500 |
+| TC-97 | `TC-97_edge_case_not_found_resource.test.js` | Risorsa inesistente → 404, non 500 |
+| TC-98 | `TC-98_edge_case_boundary_dates.test.js` | Date boundary: 1970, 9999, inversione |
+| TC-99 | `TC-99_edge_case_numeric_overflow.test.js` | MAX_INT, MIN_INT, float non interi |
+| TC-100 | `TC-100_edge_case_cascade_delete.test.js` | DELETE cantiere con interventi associati |
+| TC-101 | `TC-101_edge_case_race_condition.test.js` | PUT simultanei sullo stesso intervento |
+| TC-102 | `TC-102_edge_case_very_long_strings.test.js` | Payload 50KB → 400/413, no crash |
+| TC-103 | `TC-103_edge_case_null_undefined.test.js` | Campi obbligatori = null → 400, no 500 |
+| TC-104 | `TC-104_edge_case_search_injection.test.js` | Caratteri speciali (%, SQLi) in ricerca |
+| TC-105 | `TC-105_edge_case_concurrent_read.test.js` | Ownership filter su GET concorrente |
+
+#### Gruppo H — Performance & Concurrency (TC-106..TC-110, v3.0)
+
+| TC | File | Descrizione |
+|---|---|---|
+| TC-106 | `TC-106_performance_n_plus_one.test.js` | N+1 queries detection su cantieriDash |
+| TC-107 | `TC-107_performance_connection_pool.test.js` | 20 richieste concorrenti senza 500 |
+| TC-108 | `TC-108_performance_large_result_set.test.js` | 1000 record → < 3s, no crash |
+| TC-109 | `TC-109_performance_query_timeout.test.js` | Query lenta → risposta entro timeout |
+| TC-110 | `TC-110_performance_memory_leak.test.js` | 10 GET ripetuti → delta heap < 50MB |
+
+#### Gruppo I — Frontend-Backend Integration (TC-111..TC-120, v3.0)
+*(implementati come backend API contract tests)*
+
+| TC | File | Descrizione |
+|---|---|---|
+| TC-111 | `TC-111_integration_form_submit_login.test.js` | Login payload JSON — contratto frontend |
+| TC-112 | `TC-112_integration_form_cantiere_creation.test.js` | POST cantiere dal form React |
+| TC-113 | `TC-113_integration_json_roundtrip.test.js` | Tipi JSON preservati (date, numeri, unicode) |
+| TC-114 | `TC-114_integration_error_handling_400.test.js` | 400 con errors array strutturato |
+| TC-115 | `TC-115_integration_error_handling_401.test.js` | 401: no token, scaduto, firma invalida |
+| TC-116 | `TC-116_integration_error_handling_403.test.js` | 403 RBAC: caposquadra/operaio su cantieri |
+| TC-117 | `TC-117_integration_error_handling_404.test.js` | 404: risorsa inesistente, endpoint mancante |
+| TC-118 | `TC-118_integration_concurrent_api_calls.test.js` | 3 fetch paralleli (Promise.all) senza 500 |
+| TC-119 | `TC-119_integration_pagination.test.js` | Paginazione *(skip — non implementata)* |
+| TC-120 | `TC-120_integration_form_state_management.test.js` | Token localStorage, override ruolo dal body |
+
+#### Gruppo L — Regression Tests (TC-121..TC-125, v3.0)
+
+| TC | File | Descrizione |
+|---|---|---|
+| TC-121 | `TC-121_regression_e2e_after_sqli_fix.test.js` | E2E workflow post-fix SQLi (prepared stmt) |
+| TC-122 | `TC-122_regression_rbac_not_restrictive.test.js` | RBAC non over-restrictive per operazioni legittime |
+| TC-123 | `TC-123_regression_performance_not_degraded.test.js` | Timing: GET < 1s, login < 2s, media < 200ms |
+| TC-124 | `TC-124_regression_jwt_expiration.test.js` | Token scaduto → 401; token valido → accettato |
+| TC-125 | `TC-125_regression_logout_invalidation.test.js` | Logout + vulnerabilità blacklist documentata |
+
+#### Gruppo M — JWT Attacks + SQLi Avanzato (TC-126..TC-135, v4.0)
+
+| TC | File | Descrizione | Severity |
+|---|---|---|---|
+| TC-126 | `TC-126_sqli_cantieri_search_dedicated.test.js` | SQLi su GET /api/cantieri/search?q= — placeholder check | CRITICAL |
+| TC-127 | `TC-127_jwt_alg_none_attack.test.js` | JWT alg:none — token senza firma deve essere rifiutato | CRITICAL |
+| TC-128 | `TC-128_jwt_key_confusion.test.js` | JWT RS256→HS256 key confusion attack | CRITICAL |
+| TC-129 | `TC-129_jwt_kid_injection.test.js` | JWT kid header SQLi/path traversal | HIGH |
+| TC-130 | `TC-130_idor_interventi_cross_cantiere.test.js` | IDOR: caposquadra accede a interventi di altro cantiere | HIGH |
+| TC-131 | `TC-131_idor_cantieri_get_by_id.test.js` | IDOR: GET /api/cantieri/:id di altro responsabile | HIGH |
+| TC-132 | `TC-132_login_password_hash_operaio_branch.test.js` | Login operaio — risposta non espone password_hash | MEDIUM |
+| TC-133 | `TC-133_sqli_post_body_cantieri.test.js` | SQLi tramite body JSON su POST /api/cantieri/ | HIGH |
+| TC-134 | `TC-134_cors_origin_check.test.js` | CORS: origin arbitrario non autorizzato | MEDIUM |
+| TC-135 | `TC-135_timing_attack_login.test.js` | Timing attack su login (username inesistente vs password errata) | LOW |
+
+#### Gruppo N — Access Control + Business Logic (TC-136..TC-145, v4.0)
+
+| TC | File | Descrizione | Severity |
+|---|---|---|---|
+| TC-136 | `TC-136_caposquadra_rbac_cantieri_write.test.js` | Caposquadra non può creare/modificare/eliminare cantieri | HIGH |
+| TC-137 | `TC-137_operaio_accede_badge_dashboard.test.js` | Operaio non può accedere a badge e dashboard | HIGH |
+| TC-138 | `TC-138_responsabile_intervento_cantiere_altrui.test.js` | Responsabile non può creare interventi su cantieri altrui | HIGH |
+| TC-139 | `TC-139_caposquadra_foto_upload_non_suo.test.js` | Caposquadra non può caricare foto su interventi non assegnati | HIGH |
+| TC-140 | `TC-140_caposquadra_foto_download_non_suo.test.js` | Caposquadra non può scaricare foto di altri interventi | HIGH |
+| TC-141 | `TC-141_rate_limiting_login.test.js` | Rate limiting: 10 login falliti in rapida sequenza | MEDIUM |
+| TC-142 | `TC-142_foto_routes_non_montate.test.js` | fotoRoutes non montato in app.js → tutti gli endpoint foto = 404 | HIGH |
+| TC-143 | `TC-143_post_cantieri_responsabile_hardcoded.test.js` | POST cantiere: Responsabile non deve essere sovrascrivibile dal body | HIGH |
+| TC-144 | `TC-144_put_cantieri_mass_assignment_responsabile.test.js` | Mass assignment: PUT cantiere ignora campo Responsabile nel body | HIGH |
+| TC-145 | `TC-145_cantieriDash_ownership_filter.test.js` | cantieriDash filtra solo cantieri del responsabile autenticato | HIGH |
+
+#### Gruppo O — File Upload Security (TC-146..TC-155, v4.0)
+
+| TC | File | Descrizione | Severity |
+|---|---|---|---|
+| TC-146 | `TC-146_file_upload_path_traversal.test.js` | Path traversal nel filename (../../etc/passwd) | CRITICAL |
+| TC-147 | `TC-147_file_upload_double_extension.test.js` | Double extension: file.php.jpg → rifiutato o neutralizzato | HIGH |
+| TC-148 | `TC-148_file_upload_polyglot.test.js` | File polyglot (GIF+PHP) — MIME check corretto | HIGH |
+| TC-149 | `TC-149_exif_metadata_injection.test.js` | EXIF con payload malevolo non causa errore 500 | MEDIUM |
+| TC-150 | `TC-150_foto_upload_intervento_inesistente.test.js` | Upload su intervento inesistente → 404, non 201 | MEDIUM |
+| TC-151 | `TC-151_file_upload_size_limit.test.js` | File > limite dimensione → 413, no crash | MEDIUM |
+| TC-152 | `TC-152_mime_type_spoofing.test.js` | MIME spoofing: Content-Type: image/jpeg ma magic bytes ELF | HIGH |
+| TC-153 | `TC-153_upload_concorrente_stesso_intervento.test.js` | Upload concorrente stesso intervento → no race condition | MEDIUM |
+| TC-154 | `TC-154_delete_foto_auth_check.test.js` | DELETE /api/foto/:id richiede autenticazione e ownership | HIGH |
+| TC-155 | `TC-155_get_foto_senza_auth.test.js` | GET /api/foto/:id senza token → 401 | HIGH |
+
+#### Gruppo P — Edge Case Business Logic (TC-156..TC-165, v4.0)
+
+| TC | File | Descrizione | Severity |
+|---|---|---|---|
+| TC-156 | `TC-156_cascade_delete_cantiere_interventi.test.js` | DELETE cantiere rimuove (o blocca) gli interventi associati | MEDIUM |
+| TC-157 | `TC-157_delete_intervento_foto_orfane.test.js` | DELETE intervento → foto orfane gestite correttamente | MEDIUM |
+| TC-158 | `TC-158_stato_workflow_reverse.test.js` | Workflow stato: transizione inversa (completato→aperto) bloccata | LOW |
+| TC-159 | `TC-159_search_q_vuoto.test.js` | GET /api/cantieri/search?q= vuoto → 200 con lista completa o 400 | LOW |
+| TC-160 | `TC-160_caposquadra_null_post_intervento.test.js` | POST intervento con Caposquadra=null → errore corretto | MEDIUM |
+| TC-161 | `TC-161_responsabile_id_invalido.test.js` | Operazioni con Responsabile ID non valido → 400/404 | MEDIUM |
+| TC-162 | `TC-162_data_formato_non_iso.test.js` | Date non ISO-8601 (DD/MM/YYYY) → 400, no 500 | MEDIUM |
+| TC-163 | `TC-163_dashboard_interventi_null_edge.test.js` | Dashboard: cantieri senza interventi → progresso 0%, no crash | LOW |
+| TC-164 | `TC-164_token_reuse_dopo_logout.test.js` | Token valido riutilizzato dopo logout → documenta mancanza blacklist | HIGH |
+| TC-165 | `TC-165_security_headers_mancanti.test.js` | Assenza header X-Content-Type-Options, X-Frame-Options, HSTS | MEDIUM |
+
+#### Gruppo Q — Data Exposure + Badge + Debug (TC-166..TC-175, v4.0)
+
+| TC | File | Descrizione | Severity |
+|---|---|---|---|
+| TC-166 | `TC-166_badge_get_list_no_auth.test.js` | GET /api/badge/ senza auth → 401; no password in response | HIGH |
+| TC-167 | `TC-167_badge_idor_cross_responsabile.test.js` | IDOR: /api/badge/:id di altro responsabile → 403/404 | HIGH |
+| TC-168 | `TC-168_debug_endpoint_env_exposure.test.js` | GET /api/debug espone JWT_SECRET e variabili d'ambiente | CRITICAL |
+| TC-169 | `TC-169_operai_select_star_password_exposure.test.js` | GET /api/operai/ — stripping password/password_hash dal DB | HIGH |
+| TC-170 | `TC-170_intervento_response_sensitive_fields.test.js` | GET /api/interventi/ — no costo/margine/note_interne in response | MEDIUM |
+| TC-171 | `TC-171_interventi_put_id_mismatch.test.js` | PUT /api/interventi/:id — body id ignorato, URL id usato | HIGH |
+| TC-172 | `TC-172_cantieri_search_wildcard_abuse.test.js` | GET /api/cantieri/search?q=% — wildcard LIKE parametrizzata | HIGH |
+| TC-173 | `TC-173_jwt_unexpected_claims.test.js` | Token con claims extra (admin:true) → no privilege escalation | HIGH |
+| TC-174 | `TC-174_cantieri_post_array_body.test.js` | POST /api/cantieri/ con body array → 400, no 201 | MEDIUM |
+| TC-175 | `TC-175_interventi_post_cantiere_invalido.test.js` | POST /api/interventi/ Cantiere=0/-1/inesistente → 400/404 | MEDIUM |
+
 ### 8.2 Risultato di esecuzione (snapshot)
 
 - **2026-04-02 (v1.0):** 12 suite, 38 test → 30 FAIL / 8 PASS.
 - **2026-04-09 (v1.1, +RBAC):** 53 suite totali (TC-45..TC-53 aggiunti come red test).
 - **2026-04-10 (v2.0, +copertura route minori):** 74 suite totali. I 21 nuovi TC (TC-54..TC-74) hanno restituito 38 PASS / 36 FAIL nell'esecuzione isolata — i fail sono tutti red test che documentano V-12..V-20 e la mancanza strutturale del montaggio di `fotoRoutes` in `app.js`.
+- **2026-04-11 (v3.0, +Fase 2 funzionale/regressione):** 125 suite totali. I 51 nuovi TC (TC-75..TC-125) coprono happy path, input validation, edge case, performance, frontend-backend integration e regression. Parte dei test passerà già (struttura JSON, timing); la maggioranza documenta il comportamento atteso post-implementazione delle fix.
+- **2026-04-11 (v4.0, +Fase 3 security approfondito):** 175 suite totali. I 50 nuovi TC (TC-126..TC-175) coprono JWT attacks (alg:none, key confusion, kid injection), SQLi su search e POST body, IDOR avanzato, file upload security, access control granulare, business logic edge case, data exposure (debug endpoint, SELECT *, sensitive fields). TC-168 documenta vulnerabilità CRITICAL su /api/debug.
 
 ---
 
@@ -670,7 +837,9 @@ Security Groups, IAM, cifratura at-rest/in-transit, logging, backup.
 I dati degli operai (nome, cognome, credenziali) sono dati personali — valutare DPIA, privacy policy, data retention.
 
 ### 9.5 [TODO] Autenticazione — Revisione Post-Fix
-Algoritmo firma JWT (HS256 con secret ≥ 32 byte), `exp`, refresh token rotation, revoca, validazione ruolo server-side.
+Algoritmo firma JWT (HS256 con secret ≥ 32 byte), `exp` obbligatorio su tutti i token, refresh token rotation, revoca server-side (blacklist Redis o DB).
+- **TC-124** copre la verifica di `exp` — implementare `expiresIn` obbligatorio nel middleware di login.
+- **TC-125** documenta la vulnerabilità di logout senza blacklist — implementare revoca token o usare `exp` breve (15 min) + refresh token.
 
 ---
 
@@ -702,6 +871,8 @@ Algoritmo firma JWT (HS256 con secret ≥ 32 byte), `exp`, refresh token rotatio
 | 1.0 | 2026-04-02 | Security team | SAST iniziale — 11 findings (V-01..V-11), 12 TC (TC-01..TC-12). |
 | 1.1 | 2026-04-09 | Security team | Aggiunta analisi RBAC/IDOR — +9 TC (TC-45..TC-53), +9 findings V-12..V-20. Documento separato `SECURITY_TEST_REPORT_RBAC.md`. |
 | 2.0 | 2026-04-10 | Security team | **Merge** di `SECURITY_REPORT.md` v1.1 e `SECURITY_TEST_REPORT_RBAC.md` in un unico documento. Aggiunta copertura route minori (foto, badge, dashboard, operai) + app hardening (error handler, CORS preflight, body size) → nuovi TC-54..TC-74. Aggiornata matrice ruoli e snippet middleware RBAC. Totale: 20 findings, 74 TC. |
+| 3.0 | 2026-04-11 | Security team | **Fase 2 test funzionale/regressione.** Aggiunta suite TC-75..TC-125 (51 TC): happy path (TC-75..TC-85), input validation (TC-86..TC-95), edge case (TC-96..TC-105), performance (TC-106..TC-110), frontend-backend integration (TC-111..TC-120), regression post-fix (TC-121..TC-125). Aggiornato §9.5 con note su JWT expiration e token blacklist. Totale: 20 findings, **125 TC**. |
+| 4.0 | 2026-04-11 | Security team | **Fase 3 security testing approfondito.** Aggiunta suite TC-126..TC-175 (50 TC): JWT attacks — alg:none, key confusion, kid injection (TC-126..TC-135); access control granulare e business logic (TC-136..TC-145); file upload security — path traversal, polyglot, MIME spoofing, EXIF (TC-146..TC-155); edge case business logic (TC-156..TC-165); data exposure, debug endpoint CRITICAL, wildcard abuse, mass assignment (TC-166..TC-175). Totale: 20 findings, **175 TC**. |
 
 ---
 
