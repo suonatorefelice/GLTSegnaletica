@@ -5,6 +5,7 @@
  */
 
 const request = require('supertest');
+const jwt     = require('jsonwebtoken');
 
 const mockQuery = jest.fn();
 jest.mock('../../db/db', () => ({
@@ -14,6 +15,8 @@ jest.mock('../../db/db', () => ({
 
 const app = require('../../app');
 
+const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only';
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockQuery.mockResolvedValue([[{ ID: 1, descrizione: 'Intervento altrui' }]]);
@@ -21,10 +24,12 @@ beforeEach(() => {
 
 describe('TC-06 — IDOR: accesso a risorse di altri utenti', () => {
   it('GET /api/interventi/caposquadra/:id deve restituire 403 se il token non corrisponde all\'id', async () => {
-    // Utente autenticato ha id=2, tenta di accedere agli interventi di id=1
+    // Caposquadra con id=2 tenta di accedere agli interventi del caposquadra id=1
+    const tokenId2 = jwt.sign({ id: 2, ruolo: 'caposquadra' }, JWT_SECRET, { expiresIn: '1h' });
+
     const res = await request(app)
       .get('/api/interventi/caposquadra/1')
-      .set('Authorization', 'Bearer token_utente_id_2');
+      .set('Authorization', `Bearer ${tokenId2}`);
 
     expect(res.status).toBe(403);
   });

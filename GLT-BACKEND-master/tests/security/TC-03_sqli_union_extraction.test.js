@@ -5,6 +5,7 @@
  */
 
 const request = require('supertest');
+const jwt     = require('jsonwebtoken');
 
 const mockQuery = jest.fn();
 jest.mock('../../db/db', () => ({
@@ -17,6 +18,12 @@ const app = require('../../app');
 beforeEach(() => jest.clearAllMocks());
 
 describe('TC-03 — SQL Injection: UNION-based Data Extraction', () => {
+  const token = jwt.sign(
+    { id: 1, ruolo: 'responsabile' },
+    process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only',
+    { expiresIn: '1h' }
+  );
+
   const payload = "%' UNION SELECT ID,nome_utente,password,NULL,NULL,NULL,NULL,NULL FROM responsabile -- ";
 
   it('la query di ricerca deve usare placeholder e non interpolazione del parametro q', async () => {
@@ -24,6 +31,7 @@ describe('TC-03 — SQL Injection: UNION-based Data Extraction', () => {
 
     await request(app)
       .get('/api/cantieri/search')
+      .set('Authorization', `Bearer ${token}`)
       .query({ q: payload });
 
     const [queryString, queryParams] = mockQuery.mock.calls[0];
@@ -39,6 +47,7 @@ describe('TC-03 — SQL Injection: UNION-based Data Extraction', () => {
 
     const res = await request(app)
       .get('/api/cantieri/search')
+      .set('Authorization', `Bearer ${token}`)
       .query({ q: 'test' });
 
     expect(res.status).toBe(200);

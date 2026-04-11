@@ -5,6 +5,7 @@
  */
 
 const request = require('supertest');
+const jwt     = require('jsonwebtoken');
 
 const mockQuery = jest.fn();
 jest.mock('../../db/db', () => ({
@@ -14,6 +15,12 @@ jest.mock('../../db/db', () => ({
 
 const app = require('../../app');
 
+const token = jwt.sign(
+  { id: 1, ruolo: 'responsabile' },
+  process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only',
+  { expiresIn: '1h' }
+);
+
 beforeEach(() => jest.clearAllMocks());
 
 describe('TC-12 — Stack Trace Disclosure', () => {
@@ -22,6 +29,7 @@ describe('TC-12 — Stack Trace Disclosure', () => {
 
     const res = await request(app)
       .get('/api/cantieri/search')
+      .set('Authorization', `Bearer ${token}`)
       .query({ q: 'test' });
 
     expect(res.status).toBe(500);
@@ -47,6 +55,7 @@ describe('TC-12 — Stack Trace Disclosure', () => {
 
     const res = await request(app)
       .get('/api/cantieri/search')
+      .set('Authorization', `Bearer ${token}`)
       .query({ q: 'test' });
 
     if (res.status === 500) {

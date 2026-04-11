@@ -95,8 +95,11 @@ describe('TC-14 — SQL Injection in POST/PUT body: i campi devono usare prepare
   });
 
   it('PUT /api/cantieri/:id con SQLi nel body deve usare prepared statement', async () => {
-    // Mock per UPDATE
-    mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
+    // Prima call: ownership check SELECT → ritorna una riga (cantiere esiste)
+    // Seconda call: UPDATE → ritorna affectedRows: 1
+    mockQuery
+      .mockResolvedValueOnce([[{ ID: 1 }]])       // ownership check
+      .mockResolvedValueOnce([{ affectedRows: 1 }]); // UPDATE
 
     const payload = {
       nomeCantiere: "legit'; UPDATE cantiere SET nome='hacked' WHERE 1=1 --",
@@ -115,7 +118,8 @@ describe('TC-14 — SQL Injection in POST/PUT body: i campi devono usare prepare
 
     expect(res.status).toBe(200);
 
-    const [queryString, queryParams] = mockQuery.mock.calls[0];
+    // La seconda call è l'UPDATE (la prima è l'ownership check SELECT)
+    const [queryString, queryParams] = mockQuery.mock.calls[1];
     expect(queryString).toContain('?');
     expect(queryString).not.toContain('UPDATE cantiere SET nome=');
     expect(queryParams).toContain(payload.nomeCantiere);
