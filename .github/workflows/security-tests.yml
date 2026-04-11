@@ -1,4 +1,5 @@
 name: Security Tests — GLT Segnaletica
+run-name: githubactions_prefix — ${{ github.ref_name }} @ ${{ github.sha }}
 
 on:
   push:
@@ -49,12 +50,124 @@ jobs:
           DB_NAME: glt_segnaletica
           ALLOWED_ORIGINS: http://localhost:5173
           NODE_ENV: test
-        run: npx jest --testPathPattern="tests/security/" --forceExit --ci --verbose 2>&1 || true
+        run: |
+          npx jest \
+            --testPathPattern="tests/security/" \
+            --forceExit \
+            --ci \
+            --verbose \
+            --json \
+            --outputFile=results.json \
+            2>&1 || true
 
-      - name: Upload test results
+      - name: Generate mini report
+        if: always()
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+
+          if (!fs.existsSync('results.json')) {
+            console.log('Nessun file results.json trovato — i test non sono partiti.');
+            process.exit(0);
+          }
+
+          const data = JSON.parse(fs.readFileSync('results.json', 'utf8'));
+
+          let passed = 0, failed = 0, skipped = 0;
+          const failedTests = [];
+          const skippedTests = [];
+
+          for (const suite of data.testResults) {
+            for (const t of suite.testResults) {
+              if (t.status === 'passed')  passed++;
+              else if (t.status === 'failed') {
+                failed++;
+                const reason = t.failureMessages.join(' | ').replace(/\n/g, ' ').slice(0, 200);
+                failedTests.push({ name: t.fullName, reason });
+              } else if (t.status === 'pending' || t.status === 'todo') {
+                skipped++;
+                skippedTests.push({ name: t.fullName });
+              }
+            }
+          }
+
+          const total = passed + failed + skipped;
+
+          // ── GitHub Step Summary ────────────────────────────────
+          const out = process.env.GITHUB_STEP_SUMMARY;
+          const lines = [];
+
+          lines.push('## 🔒 Security Test Report — GLT Segnaletica');
+          lines.push('');
+          lines.push('### Riepilogo');
+          lines.push('');
+          lines.push('| Totale | ✅ Passati | ❌ Falliti | ⏭️ Skippati |');
+          lines.push('|--------|-----------|-----------|------------|');
+          lines.push(`| ${total} | ${passed} | ${failed} | ${skipped} |`);
+          lines.push('');
+
+          if (failedTests.length > 0) {
+            lines.push('### ❌ Test falliti e motivazione');
+            lines.push('');
+            lines.push('| Test | Motivo |');
+            lines.push('|------|--------|');
+            for (const t of failedTests) {
+              const safeName   = t.name.replace(/\|/g, '\\|');
+              const safeReason = t.reason.replace(/\|/g, '\\|');
+              lines.push(`| ${safeName} | ${safeReason} |`);
+            }
+            lines.push('');
+          }
+
+          if (skippedTests.length > 0) {
+            lines.push('### ⏭️ Test skippati');
+            lines.push('');
+            lines.push('| Test |');
+            lines.push('|------|');
+            for (const t of skippedTests) {
+              lines.push(`| ${t.name.replace(/\|/g, '\\|')} |`);
+            }
+            lines.push('');
+          }
+
+          lines.push('> ⚠️ I **red test** che falliscono documentano vulnerabilità attive — i FAIL attesi sono parte della suite di sicurezza e non indicano regressioni.');
+
+          if (out) fs.appendFileSync(out, lines.join('\n') + '\n');
+
+          // ── stdout compatto ────────────────────────────────────
+          console.log('');
+          console.log('══════════════════════════════════════════');
+          console.log('  SECURITY TEST REPORT — GLT Segnaletica');
+          console.log('══════════════════════════════════════════');
+          console.log(`  Totale:   ${total}`);
+          console.log(`  Passati:  ${passed}`);
+          console.log(`  Falliti:  ${failed}`);
+          console.log(`  Skippati: ${skipped}`);
+
+          if (failedTests.length > 0) {
+            console.log('');
+            console.log('  ❌ FALLITI:');
+            for (const t of failedTests) {
+              console.log(`    • ${t.name}`);
+              console.log(`      → ${t.reason.slice(0, 120)}`);
+            }
+          }
+
+          if (skippedTests.length > 0) {
+            console.log('');
+            console.log('  ⏭️  SKIPPATI:');
+            for (const t of skippedTests) {
+              console.log(`    • ${t.name}`);
+            }
+          }
+
+          console.log('══════════════════════════════════════════');
+          EOF
+
+      - name: Upload raw results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: security-test-results
-          path: GLT-BACKEND-master/junit.xml
+          path: GLT-BACKEND-master/results.json
           retention-days: 30
