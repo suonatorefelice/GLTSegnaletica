@@ -7,6 +7,7 @@ on:
       - develop
       - 'feature/**'
       - 'fix/**'
+      - 'githubactions_prefix'
     paths:
       - 'GLT-BACKEND-master/**'
       - '.github/workflows/security-tests.yml'
@@ -20,6 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       test_group:
+        description: 'Gruppo di test da eseguire (lascia vuoto per tutti)'
         required: false
         default: ''
         type: choice
