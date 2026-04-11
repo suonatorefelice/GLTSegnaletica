@@ -38,7 +38,7 @@ jobs:
           cache-dependency-path: GLT-BACKEND-master/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Run all security tests (TC-01 → TC-175)
         env:

@@ -24,7 +24,6 @@
   },
   "devDependencies": {
     "jest": "^29.7.0",
-    "jest-junit": "^16.0.0",
     "supertest": "^7.0.0"
   },
   "jest": {
@@ -33,13 +32,4 @@
     "verbose": true,
     "setupFiles": ["./tests/setup.js"]
   },
-  "jest-junit": {
-    "outputDirectory": ".",
-    "outputName": "junit.xml",
-    "suiteName": "GLT Segnaletica Security Tests",
-    "classNameTemplate": "{classname}",
-    "titleTemplate": "{title}",
-    "ancestorSeparator": " > ",
-    "usePathForSuiteName": "true"
-  }
 }
