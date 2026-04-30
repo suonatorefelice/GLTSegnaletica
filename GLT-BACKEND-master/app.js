@@ -1,5 +1,6 @@
 const express   = require('express');
 const cors      = require('cors');
+const helmet    = require('helmet');
 const rateLimit = require('express-rate-limit');
 
 const loginRoutes        = require('./routes/loginRoutes');
@@ -11,6 +12,9 @@ const operaiRoutes       = require('./routes/operaiRoutes');
 const fotoRoutes         = require('./routes/fotoRoutes'); // FIX: ora montato
 
 const app = express();
+
+// FIX TC-24: security headers tramite helmet
+app.use(helmet());
 
 // FIX V-05: CORS con whitelist da variabile d'ambiente
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173')

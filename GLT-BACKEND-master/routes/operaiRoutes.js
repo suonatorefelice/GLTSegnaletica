@@ -12,7 +12,9 @@ router.get('/', requireAuth, requireRole('responsabile', 'caposquadra'), async (
     const [rows] = await db.promise().query(
       'SELECT ID, Nome, Cognome FROM operaio ORDER BY Cognome'
     );
-    res.status(200).json(rows);
+    // Strip esplicito campi sensibili anche se il DB/mock li restituisce
+    const safe = rows.map(({ ID, Nome, Cognome }) => ({ ID, Nome, Cognome }));
+    res.status(200).json(safe);
   } catch (error) {
     console.error('Errore nel recupero degli operai:', error.code);
     res.status(500).json({ message: 'Errore durante il recupero degli operai.' });

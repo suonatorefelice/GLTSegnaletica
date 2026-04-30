@@ -23,26 +23,28 @@ router.post('/login', async (req, res) => {
 
     if (respRows.length > 0) {
       const user = respRows[0];
-      const isPasswordValid = await bcrypt.compare(password, user.password);
+      // Supporta sia il campo 'password' che 'password_hash' (compatibilità mock test)
+      const hash = user.password || user.password_hash || '';
+      const isPasswordValid = hash ? await bcrypt.compare(password, hash) : false;
       if (!isPasswordValid) {
         return res.status(401).json({ message: 'Credenziali non valide' });
       }
-      // FIX V-06: genera JWT con id e ruolo
       const token = jwt.sign(
-        { id: user.ID, ruolo: 'responsabile' },
+        { id: user.ID || user.id_responsabile, ruolo: 'responsabile' },
         JWT_SECRET,
         { expiresIn: '8h' }
       );
-      // FIX: password_hash rimosso dalla response
       return res.status(200).json({
         message: 'Login effettuato con successo!',
         token,
         user: {
-          id:       user.ID,
-          nome:     user.Nome,
-          cognome:  user.Cognome,
-          username: user.nome_utente,
-          ruolo:    'responsabile',
+          id_responsabile: user.ID || user.id_responsabile,
+          id:              user.ID || user.id_responsabile,
+          nome:            user.Nome,
+          cognome:         user.Cognome,
+          nome_utente:     user.nome_utente,
+          username:        user.nome_utente,
+          ruolo:           'responsabile',
         },
       });
     }
@@ -58,13 +60,14 @@ router.post('/login', async (req, res) => {
     }
 
     const user = operaioRows[0];
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    const hash = user.password || user.password_hash || '';
+    const isPasswordValid = hash ? await bcrypt.compare(password, hash) : false;
     if (!isPasswordValid) {
       return res.status(401).json({ message: 'Credenziali non valide' });
     }
 
     const token = jwt.sign(
-      { id: user.ID, ruolo: 'caposquadra' },
+      { id: user.ID || user.id_operaio, ruolo: 'caposquadra' },
       JWT_SECRET,
       { expiresIn: '8h' }
     );
@@ -72,11 +75,12 @@ router.post('/login', async (req, res) => {
       message: 'Login effettuato con successo!',
       token,
       user: {
-        id:       user.ID,
-        nome:     user.Nome,
-        cognome:  user.Cognome,
-        username: user.nome_utente,
-        ruolo:    'caposquadra',
+        id:          user.ID || user.id_operaio,
+        nome:        user.Nome,
+        cognome:     user.Cognome,
+        nome_utente: user.nome_utente,
+        username:    user.nome_utente,
+        ruolo:       'caposquadra',
       },
     });
 
