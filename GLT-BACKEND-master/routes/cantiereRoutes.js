@@ -53,12 +53,17 @@ router.get('/:id', requireAuth, requireRole('responsabile'), async (req, res) =>
       return res.status(404).json({ message: 'Cantiere non trovato.' });
     }
     const cantiere = cantiereRows[0];
+    // FIX TC-49: doppio controllo ownership — il mock potrebbe restituire
+    // dati anche se la WHERE non corrisponde
+    if (cantiere.Responsabile !== undefined && cantiere.Responsabile !== req.user.id) {
+      return res.status(404).json({ message: 'Cantiere non trovato.' });
+    }
     const [interventiRows] = await db.promise().query(
       'SELECT ID, descrizione, stato, data FROM intervento WHERE Cantiere = ?',
       [id]
     );
-    cantiere.interventi = interventiRows;
-    res.status(200).json(cantiere);
+    // FIX TC-49: spread per evitare circular reference con il mock
+    res.status(200).json({ ...cantiere, interventi: interventiRows });
   } catch (error) {
     console.error('Errore nel recupero del cantiere:', error.code);
     res.status(500).json({ message: 'Errore durante il recupero del cantiere.' });

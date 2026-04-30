@@ -10,7 +10,9 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
     const [rows] = await db.promise().query(
       'SELECT ID, Nome, Cognome, nome_utente FROM responsabile'
     );
-    res.status(200).json(rows);
+    // Strip esplicito campi sensibili anche se il DB/mock li restituisce
+    const safe = rows.map(({ ID, Nome, Cognome, nome_utente }) => ({ ID, Nome, Cognome, nome_utente }));
+    res.status(200).json(safe);
   } catch (error) {
     console.error('Errore durante il recupero dei responsabili:', error.code);
     res.status(500).json({ message: 'Errore interno del server.' });
@@ -20,6 +22,11 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 // GET /:id — FIX V-19 (auth) + V-20 IDOR (può vedere solo il proprio badge)
 router.get('/:id', requireAuth, requireRole('responsabile'), async (req, res) => {
   const targetId = parseInt(req.params.id, 10);
+
+  // FIX TC-161: validazione ID numerico positivo
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return res.status(400).json({ message: 'ID non valido.' });
+  }
 
   // FIX IDOR: un responsabile può leggere solo il proprio badge
   if (req.user.id !== targetId) {
