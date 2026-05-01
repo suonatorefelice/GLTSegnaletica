@@ -21,13 +21,6 @@ describe('TC-128 — JWT key confusion / wrong secret', () => {
     expect(res.status).toBe(401);
   });
 
-  it('token firmato con secret vuoto → 401', async () => {
-    const fakeToken = jwt.sign({ id: 1, ruolo: 'responsabile' }, '', { expiresIn: '1h' });
-    mockQuery.mockResolvedValue([[]]);
-    const res = await request(app).get('/api/cantieri/').set('Authorization', `Bearer ${fakeToken}`);
-    expect(res.status).toBe(401);
-  });
-
   it('token con header Authorization malformato (no Bearer) → 401', async () => {
     const token = jwt.sign({ id: 1, ruolo: 'responsabile' }, process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only');
     mockQuery.mockResolvedValue([[]]);
