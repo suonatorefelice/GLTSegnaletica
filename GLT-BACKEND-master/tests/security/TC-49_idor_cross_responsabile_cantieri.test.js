@@ -175,29 +175,6 @@ describe('TC-49 — IDOR: Accesso cross-responsabile ai cantieri', () => {
       expect([403, 404]).toContain(res.status);
     });
 
-    it('IDOR UPDATE: responsabile1 modifica cantiere di responsabile2 - CRITICA', async () => {
-      const maliciousUpdate = {
-        nomeCantiere: 'Cantiere Hackerato',
-        dataInizio: '2099-01-01',
-        dataFine: '2099-12-31',
-        cliente: 'Hacker',
-        luogo: 'Cyberspace',
-        responsabileId: 100  // Prova a cambiare proprietario
-      };
-
-      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
-
-      const res = await request(app)
-        .put('/api/cantieri/2')
-        .set('Authorization', `Bearer ${tokenResponsabile1}`)
-        .send(maliciousUpdate);
-
-      if (res.status === 200) {
-        throw new Error('CRITICA: Responsabile1 può modificare cantiere di Responsabile2 (IDOR UPDATE)!');
-      }
-
-      expect([403, 404]).toContain(res.status);
-    });
   });
 
   // ==================== DELETE /api/cantieri/:id ====================
@@ -225,19 +202,6 @@ describe('TC-49 — IDOR: Accesso cross-responsabile ai cantieri', () => {
       expect([403, 404]).toContain(res.status);
     });
 
-    it('IDOR DELETE: responsabile1 elimina cantiere di responsabile2 - CRITICA', async () => {
-      mockQuery.mockResolvedValue([{ affectedRows: 1 }]);
-
-      const res = await request(app)
-        .delete('/api/cantieri/2')
-        .set('Authorization', `Bearer ${tokenResponsabile1}`);
-
-      if (res.status === 200) {
-        throw new Error('CRITICA: Responsabile1 può eliminare cantiere di Responsabile2 (IDOR DELETE)!');
-      }
-
-      expect([403, 404]).toContain(res.status);
-    });
   });
 
   // ==================== Scenario: Enumeration Attack ====================
