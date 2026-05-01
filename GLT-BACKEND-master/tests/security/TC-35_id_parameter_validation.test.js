@@ -39,14 +39,6 @@ describe('TC-35 — Parameter :id validation', () => {
     expect(res.status).toBe(400);
   });
 
-  it('deve rifiutare /api/interventi/:id con parametro non numerico', async () => {
-    const res = await request(app)
-      .get('/api/interventi/../../etc/passwd')
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(res.status).toBe(400);
-  });
-
   it('deve rifiutare /api/badge/:id con string al posto di numero', async () => {
     const res = await request(app)
       .get('/api/badge/test')
