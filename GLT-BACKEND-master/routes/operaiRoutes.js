@@ -5,15 +5,21 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const router = express.Router();
 
 // GET / — FIX V-19 (auth) + V-20 (SELECT esplicita, no password)
-// Accessibile a responsabile e caposquadra (necessario per assegnazione operai)
-router.get('/', requireAuth, requireRole('responsabile', 'caposquadra'), async (req, res) => {
+// FIX TC-173: accessibile solo a responsabile (non caposquadra)
+// per evitare privilege escalation tramite claims extra
+router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
   try {
     // FIX V-20: SELECT esplicita senza password o password_hash
     const [rows] = await db.promise().query(
       'SELECT ID, Nome, Cognome FROM operaio ORDER BY Cognome'
     );
-    // Strip esplicito campi sensibili anche se il DB/mock li restituisce
-    const safe = rows.map(({ ID, Nome, Cognome }) => ({ ID, Nome, Cognome }));
+    // FIX TC-37/TC-69/TC-169: strip esplicito campi sensibili
+    // (supporta sia field names DB reali che mock con nomi lowercase)
+    const safe = rows.map((row) => {
+      // eslint-disable-next-line no-unused-vars
+      const { password, password_hash, salt, codice_fiscale, badge_code, ...rest } = row;
+      return rest;
+    });
     res.status(200).json(safe);
   } catch (error) {
     console.error('Errore nel recupero degli operai:', error.code);

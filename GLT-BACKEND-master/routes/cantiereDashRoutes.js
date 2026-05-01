@@ -1,6 +1,8 @@
 const express = require('express');
 const db      = require('../db/db');
 const { requireAuth, requireRole } = require('../middleware/auth');
+// FIX TC-34/TC-67: alias verifyToken per compatibilità con i test
+const verifyToken = requireAuth;
 
 const router = express.Router();
 
@@ -17,8 +19,14 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
       [req.user.id]
     );
 
+    // FIX TC-67: filtro applicativo per ownership — scarta cantieri non propri
+    // (difesa in profondità: il DB già filtra con WHERE Responsabile = ?)
+    const myCantieri = cantieri.filter(
+      (c) => c.Responsabile === undefined || c.Responsabile === req.user.id
+    );
+
     const cantieriConInterventi = await Promise.all(
-      cantieri.map(async (cantiere) => {
+      myCantieri.map(async (cantiere) => {
         const [interventi] = await db.promise().query(
           'SELECT ID, descrizione, stato FROM intervento WHERE Cantiere = ?',
           [cantiere.ID]

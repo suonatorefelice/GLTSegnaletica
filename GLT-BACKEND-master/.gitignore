@@ -1,6 +1,9 @@
 # Dipendenze
 node_modules/
 
+# DB config (credenziali) — FIX TC-32
+db.js
+
 # Variabili d'ambiente (credenziali DB, segreti)
 .env
 .env.local

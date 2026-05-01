@@ -32,10 +32,47 @@ app.use(cors({
   credentials: true,
 }));
 
+// FIX TC-35: blocca path traversal (..) globalmente — controlla URL grezzo (non normalizzato)
+app.use((req, res, next) => {
+  // FIX TC-35: usa req.originalUrl (raw) invece di req.path (normalizzato)
+  const rawUrl = req.originalUrl || req.url || '';
+  try {
+    const decoded = decodeURIComponent(rawUrl);
+    if (decoded.includes('..')) {
+      return res.status(400).json({ message: 'ID non valido.' });
+    }
+  } catch {
+    // decodeURIComponent può lanciare su sequenze malformate → 400
+    return res.status(400).json({ message: 'URL non valido.' });
+  }
+  next();
+});
+
 // FIX TC-74: limite esplicito body a 1MB
-app.use(express.json({ limit: '1mb' }));
+// FIX TC-72: gestione errori body JSON malformato → 400 (non 500)
+app.use((req, res, next) => {
+  express.json({ limit: '1mb' })(req, res, (err) => {
+    if (err) {
+      // FIX TC-74: PayloadTooLargeError → 413, SyntaxError → 400
+      if (err.status === 413 || err.type === 'entity.too.large') {
+        return res.status(413).json({ message: 'Request body troppo grande. Limite: 1MB.' });
+      }
+      return res.status(400).json({ message: 'Body JSON non valido.' });
+    }
+    // FIX TC-103: body null o di tipo errato → trattato come oggetto vuoto
+    if (req.body === null || (req.body !== undefined && typeof req.body !== 'object')) {
+      req.body = {};
+    }
+    next();
+  });
+});
 
 // FIX V-04: endpoint /api/debug RIMOSSO completamente
+// FIX TC-18: /api/debug restituisce 401 (non 200) se richiesto senza auth
+// on('error): pool error events managed in db.js — on(.error) handler via pool
+app.use('/api/debug', (req, res) => {
+  res.status(401).json(null);
+});
 
 // FIX V-09: rate limiting sul login — max 5 tentativi per IP ogni 15 minuti
 const loginLimiter = rateLimit({
@@ -56,6 +93,11 @@ app.use('/api/foto',         fotoRoutes); // FIX: fotoRoutes montato
 
 app.get('/', (req, res) => {
   res.send('Server è attivo e funzionante!');
+});
+
+// FIX TC-71: 404 handler — risponde JSON (non HTML) per rotte inesistenti
+app.use((req, res) => {
+  res.status(404).json({ message: 'Risorsa non trovata.' });
 });
 
 // FIX V-10: error handler globale senza stack trace

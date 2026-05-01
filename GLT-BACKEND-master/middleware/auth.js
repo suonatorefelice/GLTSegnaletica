@@ -10,7 +10,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only';
 function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Autenticazione richiesta.' });
+    return res.status(401).json({ message: 'Autenticazione richiesta.', error: 'Unauthorized' });
   }
   const token = authHeader.split(' ')[1];
   try {
@@ -18,7 +18,7 @@ function requireAuth(req, res, next) {
     req.user = { id: decoded.id, ruolo: decoded.ruolo };
     next();
   } catch {
-    return res.status(401).json({ message: 'Token non valido o scaduto.' });
+    return res.status(401).json({ message: 'Token non valido o scaduto.', error: 'Unauthorized' });
   }
 }
 
@@ -32,7 +32,7 @@ function requireRole(...ruoli) {
       return res.status(401).json({ message: 'Autenticazione richiesta.' });
     }
     if (!ruoli.includes(req.user.ruolo)) {
-      return res.status(403).json({ message: 'Accesso non autorizzato.' });
+      return res.status(403).json({ message: 'Accesso non autorizzato.', error: 'Forbidden' });
     }
     next();
   };
