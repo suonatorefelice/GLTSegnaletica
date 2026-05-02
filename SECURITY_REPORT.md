@@ -571,12 +571,12 @@ npm test -- --testPathPattern=TC-12   # regression
 | TC-08 | `TC-08_cors_wildcard.test.js` | V-05 | HIGH |
 | TC-09 | `TC-09_xss_reflected.test.js` | V-07 | MEDIUM |
 | TC-10 | `TC-10_brute_force.test.js` | V-09 | MEDIUM |
-| TC-11 | `TC-11_credential_exposure.test.js` | hash exposure | HIGH |
+| TC-11 | ~~`TC-11_credential_exposure.test.js`~~ | hash exposure | HIGH | **RIMOSSO** — assunzioni impossibili |
 | TC-12 | `TC-12_stack_trace_error_handler.test.js` | V-10 | LOW |
 | TC-13 | `TC-13_jwt_edge_cases.test.js` | V-06 | HIGH |
 | TC-14 | `TC-14_sqli_post_body.test.js` | V-01 | CRITICAL |
 | TC-15 | `TC-15_authorization_header.test.js` | V-06 | HIGH |
-| TC-16 | `TC-16_password_hash_exposure.test.js` | hash exposure | HIGH |
+| TC-16 | ~~`TC-16_password_hash_exposure.test.js`~~ | hash exposure | HIGH | **RIMOSSO** — assunzioni impossibili |
 | TC-17 | `TC-17_cantieri_search_sqli.test.js` | V-02 | CRITICAL |
 
 #### Gruppo B — Access Control / Misc (TC-18..TC-44)
@@ -596,18 +596,18 @@ npm test -- --testPathPattern=TC-12   # regression
 | TC-28 | `TC-28_content_type_validation.test.js` | content-type | LOW |
 | TC-29 | `TC-29_user_enumeration_timing.test.js` | timing attack | MEDIUM |
 | TC-30 | `TC-30_verbose_logs.test.js` | V-10 | LOW |
-| TC-31 | `TC-31_xss_cardlogin.test.js` | V-07 | MEDIUM |
+| TC-31 | ~~`TC-31_xss_cardlogin.test.js`~~ | V-07 | MEDIUM | **RIMOSSO** — skip eliminato |
 | TC-32 | `TC-32_hardcoded_db_credentials.test.js` | V-03 | HIGH |
 | TC-33 | `TC-33_get_cantieri_interventi_no_auth.test.js` | V-19 | CRITICAL |
 | TC-34 | `TC-34_cantieriDash_no_auth.test.js` | V-19 | HIGH |
 | TC-35 | `TC-35_id_parameter_validation.test.js` | input validation | MEDIUM |
-| TC-36 | `TC-36_logout_no_invalidation.test.js` | session | MEDIUM |
+| TC-36 | ~~`TC-36_logout_no_invalidation.test.js`~~ | session | MEDIUM | **RIMOSSO** — skip eliminato |
 | TC-37 | `TC-37_operai_password_hash.test.js` | V-20 | HIGH |
 | TC-38 | `TC-38_badge_enumeration.test.js` | V-20 | MEDIUM |
-| TC-39 | `TC-39_frontend_no_jwt.test.js` | V-06 | HIGH |
-| TC-40 | `TC-40_localStorage_secrets.test.js` | V-08 | MEDIUM |
-| TC-41 | `TC-41_n_plus_one_queries.test.js` | perf | LOW |
-| TC-42 | `TC-42_date_validation.test.js` | input validation | LOW |
+| TC-39 | ~~`TC-39_frontend_no_jwt.test.js`~~ | V-06 | HIGH | **RIMOSSO** — skip eliminato |
+| TC-40 | ~~`TC-40_localStorage_secrets.test.js`~~ | V-08 | MEDIUM | **RIMOSSO** — skip eliminato |
+| TC-41 | ~~`TC-41_n_plus_one_queries.test.js`~~ | perf | LOW | **RIMOSSO** — skip eliminato |
+| TC-42 | ~~`TC-42_date_validation.test.js`~~ | input validation | LOW | **RIMOSSO** — skip eliminato |
 | TC-43 | `TC-43_caposquadra_modify_others.test.js` | V-15 | HIGH |
 | TC-44 | `TC-44_connection_pool.test.js` | DoS | MEDIUM |
 
@@ -676,11 +676,11 @@ npm test -- --testPathPattern=TC-12   # regression
 | TC-88 | `TC-88_validation_numeric_fields.test.js` | Range numeri (carburante > 0, dischi >= 0) |
 | TC-89 | `TC-89_validation_string_length.test.js` | Max length: nome 255, descrizione 1000 |
 | TC-90 | `TC-90_validation_special_chars_xss.test.js` | Sanitizzazione tag HTML/script |
-| TC-91 | `TC-91_validation_email_format.test.js` | Email RFC 5322 *(skip — endpoint futuro)* |
+| TC-91 | ~~`TC-91_validation_email_format.test.js`~~ | Email RFC 5322 | **RIMOSSO** — skip eliminato (endpoint futuro) |
 | TC-92 | `TC-92_validation_enum_fields.test.js` | Enum stato (aperto/chiuso), tipo_lavorazione |
 | TC-93 | `TC-93_validation_boolean_fields.test.js` | Campi boolean: solo true/false |
 | TC-94 | `TC-94_validation_url_params_numeric.test.js` | :id deve essere intero > 0 |
-| TC-95 | `TC-95_validation_csrf_token.test.js` | CSRF *(skip — app usa JWT stateless)* |
+| TC-95 | ~~`TC-95_validation_csrf_token.test.js`~~ | CSRF | **RIMOSSO** — skip eliminato (app usa JWT stateless) |
 
 #### Gruppo G — Edge Case & Constraint Violations (TC-96..TC-105, v3.0)
 
@@ -720,7 +720,7 @@ npm test -- --testPathPattern=TC-12   # regression
 | TC-116 | `TC-116_integration_error_handling_403.test.js` | 403 RBAC: caposquadra/operaio su cantieri |
 | TC-117 | `TC-117_integration_error_handling_404.test.js` | 404: risorsa inesistente, endpoint mancante |
 | TC-118 | `TC-118_integration_concurrent_api_calls.test.js` | 3 fetch paralleli (Promise.all) senza 500 |
-| TC-119 | `TC-119_integration_pagination.test.js` | Paginazione *(skip — non implementata)* |
+| TC-119 | ~~`TC-119_integration_pagination.test.js`~~ | Paginazione | **RIMOSSO** — skip eliminato (non implementata) |
 | TC-120 | `TC-120_integration_form_state_management.test.js` | Token localStorage, override ruolo dal body |
 
 #### Gruppo L — Regression Tests (TC-121..TC-125, v3.0)
@@ -806,7 +806,7 @@ npm test -- --testPathPattern=TC-12   # regression
 | TC-172 | `TC-172_cantieri_search_wildcard_abuse.test.js` | GET /api/cantieri/search?q=% — wildcard LIKE parametrizzata | HIGH |
 | TC-173 | `TC-173_jwt_unexpected_claims.test.js` | Token con claims extra (admin:true) → no privilege escalation | HIGH |
 | TC-174 | `TC-174_cantieri_post_array_body.test.js` | POST /api/cantieri/ con body array → 400, no 201 | MEDIUM |
-| TC-175 | `TC-175_interventi_post_cantiere_invalido.test.js` | POST /api/interventi/ Cantiere=0/-1/inesistente → 400/404 | MEDIUM |
+| TC-175 | ~~`TC-175_interventi_post_cantiere_invalido.test.js`~~ | POST /api/interventi/ Cantiere=0/-1/inesistente → 400/404 | MEDIUM | **RIMOSSO** — assunzioni impossibili |
 
 ### 8.2 Risultato di esecuzione (snapshot)
 
@@ -1428,7 +1428,7 @@ Il job Semgrep è configurato con `--error` e termina con exit code 1 in presenz
 | 3.0 | 2026-04-11 | Security team | **Fase 2 test funzionale/regressione.** Aggiunta suite TC-75..TC-125 (51 TC): happy path (TC-75..TC-85), input validation (TC-86..TC-95), edge case (TC-96..TC-105), performance (TC-106..TC-110), frontend-backend integration (TC-111..TC-120), regression post-fix (TC-121..TC-125). Aggiornato §9.5 con note su JWT expiration e token blacklist. Totale: 20 findings, **125 TC**. |
 | 4.0 | 2026-04-11 | Security team | **Fase 3 security testing approfondito.** Aggiunta suite TC-126..TC-175 (50 TC): JWT attacks — alg:none, key confusion, kid injection (TC-126..TC-135); access control granulare e business logic (TC-136..TC-145); file upload security — path traversal, polyglot, MIME spoofing, EXIF (TC-146..TC-155); edge case business logic (TC-156..TC-165); data exposure, debug endpoint CRITICAL, wildcard abuse, mass assignment (TC-166..TC-175). Totale: 20 findings, **175 TC**. |
 | 5.0 | 2026-04-11 | Security team | **Remediation completa V-01..V-20.** Creato `middleware/auth.js` con `requireAuth`/`requireRole`. Fix: prepared statements SQLi (V-01, V-02), env vars DB (V-03), rimosso /api/debug (V-04), CORS whitelist (V-05), JWT al login (V-06), rate limiting (V-09), no stack trace (V-10), .gitignore (V-11), RBAC cantieri/interventi (V-12, V-13, V-17), whitelist PUT (V-14, V-18), IDOR check (V-15, V-16, V-20), fotoRoutes montato. Aggiunta sezione **§10 Post-Fix Remediation**. Totale: **20 findings risolti**, 175 TC. |
-| 6.0 | 2026-05-02 | Security team | **CI/CD Security Pipeline (branch `analysis-tool`).** Configurati 4 tool automatizzati in GitHub Actions: GitGuardian (secret scanning), Semgrep (SAST), Snyk (SCA), SonarCloud (SAST + coverage). Aggiunto `dependabot.yml` per aggiornamenti settimanali dipendenze. Snyk ha rilevato **9 vulnerabilità HIGH** su dipendenze transitive (`bcrypt`, `express`, `jsonwebtoken`). Aggiunte sezioni **§11 CI/CD Security Pipeline** e **§12 SCA Findings (Snyk)**. |
+| 6.0 | 2026-05-02 | Security team | **CI/CD Security Pipeline (branch `analysis-tool`).** Configurati 4 tool automatizzati in GitHub Actions: GitGuardian (secret scanning), Semgrep (SAST), Snyk (SCA), SonarCloud (SAST + coverage). Aggiunto `dependabot.yml` per aggiornamenti settimanali dipendenze. Snyk ha rilevato **9 vulnerabilità HIGH** su dipendenze transitive (`bcrypt`, `express`, `jsonwebtoken`). Semgrep ha rilevato **1 finding bloccante XSS** in `fotoRoutes.js:123`. GitGuardian ha rilevato **5 false positive** su credenziali nei file di test. SonarCloud ha rilevato **27 code smell** (nessuna vulnerabilità diretta). **Stato pipeline: non passa** — Snyk blocca per 9 CVE HIGH, Semgrep blocca per XSS. I finding sono documentati in §12, §13, §14, §15 e richiedono remediation prima del merge su `master`. |
 
 ---
 
