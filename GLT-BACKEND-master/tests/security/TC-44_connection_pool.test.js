@@ -64,9 +64,11 @@ describe('TC-44 — createConnection instead of pool', () => {
     const packPath = path.join(__dirname, '../../package.json');
     const packageJson = JSON.parse(fs.readFileSync(packPath, 'utf-8'));
 
-    expect(packageJson.dependencies.mysql2).toBeDefined() ||
-      expect(packageJson.dependencies.mysql).toBeDefined() ||
-      expect(packageJson.dependencies['mysql2/promise']).toBeDefined();
+    const hasMysqlDep =
+      packageJson.dependencies.mysql2 !== undefined ||
+      packageJson.dependencies.mysql !== undefined ||
+      packageJson.dependencies['mysql2/promise'] !== undefined;
+    expect(hasMysqlDep).toBe(true);
   });
 
   it('app.js o middleware deve gestire errori di connessione', () => {
