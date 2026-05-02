@@ -1355,6 +1355,48 @@ GitGuardian li ha taggati come `Test file` e `Sensitive file` — confermando ch
 
 ---
 
+## 15. Semgrep Findings (v6.0)
+
+Analisi eseguita il **2026-05-02** con regole `p/nodejs`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injection`. Semgrep ha scansionato **64 file** con **2413 regole** e trovato **1 finding bloccante**.
+
+### 15.1 Riepilogo
+
+| Severity | Conteggio |
+|---|---|
+| Blocking | 1 |
+
+### 15.2 Dettaglio
+
+#### SEMGREP-01 — XSS: Direct Response Write
+| Campo | Valore |
+|---|---|
+| **Severity** | Blocking |
+| **Regola** | `javascript.express.security.audit.xss.direct-response-write` |
+| **CWE** | CWE-79 — Cross-Site Scripting |
+| **OWASP** | A03:2021 — Injection |
+| **File** | `GLT-BACKEND-master/routes/fotoRoutes.js` |
+| **Riga** | 123 |
+
+**Codice vulnerabile:**
+```javascript
+res.send(rows[0].immagine);
+```
+
+Il dato `rows[0].immagine` proveniente dal database viene scritto direttamente nella risposta HTTP senza escaping. Se il campo contiene HTML o script malevoli, il browser li eseguirà.
+
+**Remediation:** impostare l'header `Content-Type` corretto (es. `image/jpeg`) prima di inviare i dati binari, oppure usare `res.type()` per forzare il MIME type e impedire che il browser interpreti il contenuto come HTML.
+
+```javascript
+res.type(rows[0].mime_type || 'image/jpeg');
+res.send(rows[0].immagine);
+```
+
+### 15.3 Note
+
+Il job Semgrep è configurato con `--error` e termina con exit code 1 in presenza di finding bloccanti. Aggiungere `continue-on-error: true` al job se si vuole che il workflow non venga bloccato.
+
+---
+
 ## Appendice A — Elenco File Analizzati
 
 | File | Analizzato in |
