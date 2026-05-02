@@ -70,7 +70,6 @@ jobs:
 
       - name: Snyk test
         uses: snyk/actions/node@master
-        continue-on-error: true
         with:
           args: --severity-threshold=high --file=GLT-BACKEND-master/package.json
         env:
