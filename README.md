@@ -44,4 +44,4 @@ npm run dev                 # porta 5173
 
 ## Documentazione
 
-- [Security Report](SECURITY_REPORT.md) — analisi SAST, 12 vulnerabilità identificate e risolte
+- [Security Report](SECURITY_REPORT.md) — analisi SAST, 12 vulnerabilità identificate e risolt
