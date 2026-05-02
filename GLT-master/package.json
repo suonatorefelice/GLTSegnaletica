@@ -16,7 +16,7 @@
     "@mui/material": "^6.4.0",
     "@mui/x-date-pickers": "^7.24.0",
     "axios": "^1.7.9",
-    "dayjs": "^1.11.13",
+    "dayjs": "^1.11.20",
     "dayjs-plugin-utc": "^0.1.2",
     "git": "^0.1.5",
     "react": "^18.3.1",
