@@ -1,6 +1,6 @@
 # Security Report — GLT Segnaletica
-**Versione:** 5.0
-**Data:** 2026-04-11
+**Versione:** 6.0
+**Data:** 2026-05-02
 **Classificazione:** RISERVATO — USO INTERNO
 **Autore:** [TODO: inserire nome analista]
 **Revisore:** [TODO: inserire nome revisore]
@@ -8,6 +8,8 @@
 > **Nota di versione:** questo documento unifica il precedente `SECURITY_REPORT.md v1.0` (2026-04-02, SAST) e `SECURITY_TEST_REPORT_RBAC.md` (2026-04-09, RBAC/IDOR) in un unico report. Vedi **Appendice B — Cronologia revisioni**.
 >
 > **v5.0:** tutte le 20 vulnerabilità V-01..V-20 sono state risolte. Vedere **§10 — Post-Fix Remediation** per i dettagli tecnici di ogni fix applicato al codice sorgente.
+>
+> **v6.0 (branch `analysis-tool`):** aggiunta pipeline CI/CD di security analysis con 4 tool automatizzati (GitGuardian, Semgrep, Snyk, SonarCloud). Snyk ha rilevato 9 nuove vulnerabilità HIGH su dipendenze npm (SCA). Vedere **§11 — CI/CD Security Pipeline** e **§12 — SCA Findings (Snyk)**.
 
 ---
 
@@ -59,7 +61,7 @@ Le criticità più gravi sono:
 
 ### Metodologia da completare
 - [TODO] DAST — test dinamici con strumenti come OWASP ZAP o Burp Suite.
-- [TODO] SCA — analisi delle dipendenze npm per CVE note (`npm audit`).
+- [DONE v6.0] SCA — analisi delle dipendenze npm via Snyk in CI. Vedere §12.
 - [TODO] Pentest infrastrutturale.
 - [TODO] Revisione policy IAM e configurazione cloud (se applicabile).
 
@@ -1088,6 +1090,271 @@ Aggiunta auth su tutti gli endpoint foto. **TC di verifica:** TC-54, TC-142.
 
 ---
 
+## 11. CI/CD Security Pipeline (branch `analysis-tool`, v6.0)
+
+### 11.1 Obiettivo
+
+Nella fase `analysis-tool` è stata configurata una pipeline GitHub Actions (`.github/workflows/security.yml`) che esegue automaticamente 4 tool di security ad ogni push sul branch `analysis-tool` e ad ogni PR verso `master`. I job girano in parallelo.
+
+### 11.2 Tool integrati
+
+| Tool | Tipo | Job name | Secret richiesto |
+|---|---|---|---|
+| **SonarCloud** | SAST + code quality + coverage | `sonarcloud` | `SONAR_TOKEN` |
+| **Semgrep** | SAST (regole OWASP, Node.js, JWT, SQLi) | `semgrep` | `SEMGREP_APP_TOKEN` |
+| **Snyk** | SCA — vulnerabilità dipendenze npm | `snyk` | `SNYK_TOKEN` |
+| **GitGuardian** | Secret scanning su tutta la storia git | `gitguardian` | `GITGUARDIAN_API_KEY` |
+
+### 11.3 Come funziona la GitHub Action
+
+Il file `.github/workflows/security.yml` definisce 4 job indipendenti che partono in parallelo:
+
+**Job `sonarcloud`**
+1. Checkout del repo con `fetch-depth: 0` (storia completa per blame/diff).
+2. Setup Node.js 20 + `npm ci` nel backend.
+3. Esecuzione test Jest con `--coverage --coverageReporters=lcov` → genera `coverage/lcov.info`.
+4. `SonarSource/sonarcloud-github-action@master` legge `sonar-project.properties` e invia codice + coverage a SonarCloud. I risultati (bug, vulnerabilità, code smells, copertura %) sono visibili su [sonarcloud.io](https://sonarcloud.io).
+> **Nota:** il piano free SonarCloud analizza solo il branch di default del repo. Branch secondari richiedono piano Team.
+
+**Job `semgrep`**
+1. Checkout del repo.
+2. `semgrep/semgrep-action@v1` con ruleset: `p/nodejs`, `p/javascript`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injection`.
+3. Risultati visibili su [semgrep.dev](https://semgrep.dev) (se `SEMGREP_APP_TOKEN` configurato) o come output del log CI.
+
+**Job `snyk`**
+1. Checkout + `npm ci`.
+2. `snyk/actions/node@master` analizza `GLT-BACKEND-master/package.json` cercando CVE note (`--severity-threshold=high`).
+3. `continue-on-error: true` — il job non blocca il workflow se trova vulnerabilità (documentate in §12).
+4. Risultati visibili su [app.snyk.io](https://app.snyk.io).
+
+**Job `gitguardian`**
+1. Checkout con `fetch-depth: 0` per scansionare **tutta la storia dei commit**.
+2. `GitGuardian/ggshield-action@v1` cerca secret (API key, password, token) nei diff di ogni commit.
+3. Risultati visibili su [dashboard.gitguardian.com](https://dashboard.gitguardian.com).
+
+### 11.4 Dependabot
+
+Configurato `.github/dependabot.yml` per aggiornamenti settimanali automatici su:
+- Dipendenze npm di `GLT-BACKEND-master/`
+- Dipendenze npm di `GLT-master/`
+- Le GitHub Actions stesse
+
+Apre PR automatiche quando trova aggiornamenti di sicurezza o versioni più recenti.
+
+### 11.5 Trigger
+
+| Evento | Branch | Job attivati |
+|---|---|---|
+| `push` | `analysis-tool` | tutti e 4 |
+| `pull_request` verso `master` | qualsiasi | tutti e 4 |
+
+---
+
+## 12. SCA Findings — Snyk (v6.0)
+
+Analisi eseguita il **2026-05-02** su `GLT-BACKEND-master/package.json`. Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili**.
+
+### 12.1 Riepilogo
+
+| Severity | Conteggio |
+|---|---|
+| HIGH | 9 |
+| MEDIUM | 0 |
+| LOW | 0 |
+
+### 12.2 Dettaglio vulnerabilità
+
+#### SCA-01 — Infinite Loop in `brace-expansion`
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-BRACEEXPANSION-15789759 |
+| **Pacchetto vulnerabile** | `brace-expansion@1.1.11` |
+| **Path** | `bcrypt → @mapbox/node-pre-gyp → rimraf → glob → minimatch → brace-expansion` |
+| **Fix** | Upgrade `bcrypt@5.1.1` → `bcrypt@6.0.0` |
+
+#### SCA-02 — ReDoS in `minimatch`
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-MINIMATCH-15309438 |
+| **Pacchetto vulnerabile** | `minimatch@3.1.2` |
+| **Path** | `bcrypt → @mapbox/node-pre-gyp → rimraf → glob → minimatch` |
+| **Fix** | Upgrade `bcrypt@5.1.1` → `bcrypt@6.0.0` |
+
+#### SCA-03 — Inefficient Algorithmic Complexity in `minimatch`
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-MINIMATCH-15353389 |
+| **Pacchetto vulnerabile** | `minimatch@3.1.2` |
+| **Path** | `bcrypt → @mapbox/node-pre-gyp → rimraf → glob → minimatch` |
+| **Fix** | Upgrade `bcrypt@5.1.1` → `bcrypt@6.0.0` |
+
+#### SCA-04 — Directory Traversal in `tar`
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-TAR-15307072 |
+| **Pacchetto vulnerabile** | `tar@6.2.1` |
+| **Path** | `bcrypt → @mapbox/node-pre-gyp → tar` |
+| **Fix** | Upgrade `bcrypt@5.1.1` → `bcrypt@6.0.0` |
+
+#### SCA-05 — Symlink Attack in `tar` (1)
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-TAR-15416075 |
+| **Pacchetto vulnerabile** | `tar@6.2.1` |
+| **Path** | `bcrypt → @mapbox/node-pre-gyp → tar` |
+| **Fix** | Upgrade `bcrypt@5.1.1` → `bcrypt@6.0.0` |
+
+#### SCA-06 — Symlink Attack in `tar` (2)
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-TAR-15456201 |
+| **Pacchetto vulnerabile** | `tar@6.2.1` |
+| **Path** | `bcrypt → @mapbox/node-pre-gyp → tar` |
+| **Fix** | Upgrade `bcrypt@5.1.1` → `bcrypt@6.0.0` |
+
+#### SCA-07 — Resource Allocation Without Limits in `qs` (1)
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-QS-14724253 |
+| **Pacchetto vulnerabile** | `qs@6.13.0` |
+| **Path** | `express → qs` |
+| **Fix** | Upgrade `express@4.21.2` → `express@4.22.0` |
+
+#### SCA-08 — Resource Allocation Without Limits in `qs` (2)
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-QS-15268416 |
+| **Pacchetto vulnerabile** | `qs@6.13.0` |
+| **Path** | `express → qs` |
+| **Fix** | Upgrade `express@4.21.2` → `express@4.22.0` |
+
+#### SCA-09 — Improper Verification of Cryptographic Signature in `jws`
+| Campo | Valore |
+|---|---|
+| **Severity** | HIGH |
+| **CVE/ID** | SNYK-JS-JWS-14188253 |
+| **Pacchetto vulnerabile** | `jws@3.2.2` |
+| **Path** | `jsonwebtoken → jws` |
+| **Fix disponibile** | Upgrade a `jws@3.2.3` o `4.0.1` — non disponibile tramite upgrade diretto di `jsonwebtoken@9.0.2` |
+| **Workaround** | Nessuno — vulnerabilità documentata, monitorare release di `jsonwebtoken` |
+
+### 12.3 Piano di remediation SCA
+
+| Azione | Pacchetto | Priorità |
+|---|---|---|
+| `npm install bcrypt@^6.0.0` | bcrypt | Alta — risolve SCA-01..SCA-06 |
+| `npm install express@^4.22.0` | express | Alta — risolve SCA-07, SCA-08 |
+| Monitorare release jsonwebtoken | jsonwebtoken/jws | Media — SCA-09 senza fix diretto |
+
+---
+
+## 13. SonarCloud Findings (v6.0)
+
+Analisi eseguita il **2026-05-02** sul branch `analysis-tool`. SonarCloud ha rilevato **27 issues** con uno sforzo stimato di **2h 51min**. Tutte classificate come **Code Smell** (nessuna vulnerabilità di sicurezza diretta).
+
+### 13.1 Riepilogo per severità
+
+| Severità | Conteggio |
+|---|---|
+| Blocker | 8 |
+| Critical | 2 |
+| Major | 8 |
+| Minor | 9 |
+| **Totale** | **27** |
+
+### 13.2 Blocker — Test senza assertion
+
+SonarCloud ha rilevato 8 test case che non contengono `expect()` — considerati privi di valore dal linter (falsi positivi: i test documentano comportamenti attesi senza assertion esplicite).
+
+| File | Riga |
+|---|---|
+| `TC-23_numeric_fields_validation.test.js` | L26 |
+| `TC-48_idor_caposquadra_interventi.test.js` | L193 |
+| `TC-49_idor_cross_responsabile_cantieri.test.js` | L107, L209 |
+| `TC-51_privilege_escalation.test.js` | L84, L114, L272 |
+| `TC-53_workflow_e2e.test.js` | L179 |
+
+### 13.3 Critical — Cognitive Complexity eccessiva
+
+| File | Riga | Descrizione |
+|---|---|---|
+| `cantiereRoutes.js` | L32 | Cognitive Complexity 16 > 15 — refactoring funzione richiesto |
+| `interventoRoutes.js` | L242 | Cognitive Complexity 28 > 15 — funzione da spezzare |
+
+### 13.4 Major — Optional chaining e struttura if/else
+
+| File | Riga | Descrizione |
+|---|---|---|
+| `middleware/auth.js` | L12 | Usare optional chain `?.` al posto di accesso condizionale |
+| `badgeRespRoutes.js` | L51 | Usare optional chain `?.` |
+| `cantiereRoutes.js` | L45, L73, L173, L263 | Usare optional chain `?.` (4 occorrenze) |
+| `fotoRoutes.js` | L48 | Usare optional chain `?.` |
+| `interventoRoutes.js` | L287, L320 | `if` come unico statement in `else` / optional chain `?.` |
+
+### 13.5 Minor — Convenzioni e ottimizzazioni
+
+| File | Riga | Descrizione |
+|---|---|---|
+| `app.js` | L20 | `allowedOrigins` dovrebbe essere un `Set` con `.has()` |
+| `badgeRespRoutes.js` | L34 | `parseInt` → `Number.parseInt` |
+| `cantiereRoutes.js` | L11 | `parseInt` → `Number.parseInt` |
+| `fotoRoutes.js` | L9 | `ALLOWED_MIME_TYPES` dovrebbe essere un `Set` con `.has()` |
+| `fotoRoutes.js` | L155 | Condizione negata inaspettata — riscrivere in positivo |
+| `interventoRoutes.js` | L11, L75 | `parseInt` → `Number.parseInt` (2 occorrenze) |
+| `interventoRoutes.js` | L260 | Condizione negata inaspettata |
+
+### 13.6 Note
+
+Nessuno dei 27 issues è una vulnerabilità di sicurezza diretta. Si tratta di problemi di manutenibilità e leggibilità del codice. I Blocker sui test sono falsi positivi: i test Jest usano `expect()` di Supertest, non riconosciuto da SonarCloud come assertion valida.
+
+---
+
+## 14. GitGuardian Findings (v6.0)
+
+Scansione eseguita il **2026-05-02** sull'intera storia git. GitGuardian ha rilevato **10 incidents** totali, di cui **4 relativi al repo `CodeDump`** e 6 relativi ad altri repo (`social-attack-inference-bigdata-MUR`) non in scope.
+
+### 14.1 Findings su `CodeDump`
+
+| Data | Tipo | Severity | File | Note |
+|---|---|---|---|---|
+| Apr 11 | Username Password | **High** | `TC-132_login_password_hash_operaio_branch.test.js` | Falso positivo — credenziali di test hardcoded |
+| Apr 11 | Username Password | Unknown | `TC-75_login_responsabile_success.test.js` | Falso positivo — credenziali di test hardcoded |
+| Apr 11 | Generic Password | Unknown | `TC-76_login_caposquadra_success.test.js` | Falso positivo — credenziali di test hardcoded |
+| Apr 11 | Username Password | Unknown | `TC-141_rate_limiting_login.test.js` | Falso positivo — credenziali di test hardcoded |
+| Apr 2 | Username Password | Unknown | `TC-10_brute_force.test.js` | Falso positivo — credenziali di test hardcoded |
+
+### 14.2 Analisi
+
+Tutti i 5 findings su `CodeDump` sono **falsi positivi**: le credenziali rilevate (username/password) si trovano nei file di test Jest e rappresentano dati fittizi usati esclusivamente per i test di sicurezza (brute force, login, rate limiting). Non sono credenziali reali di sistema.
+
+GitGuardian li ha taggati come `Test file` e `Sensitive file` — confermando che il tool riconosce il contesto ma li segnala comunque per cautela.
+
+### 14.3 Findings fuori scope
+
+6 incidents appartengono al repo `suonatorefelice/social-attack-inference-bigdata-MUR`, non in scope per questo report:
+- `3_evaluation.py` — Generic High Entropy Secret (4 occorrenze, Apr 30)
+- `4_validator_auditor_cloud_ollama_gemma3.py` — Generic High Entropy Secret (Apr 29)
+- `4_validator_auditor_cloud_ollama_gemma4.py` — Generic High Entropy Secret (Apr 29)
+- `venv311/.../register.py` — Username Password (Mar 30)
+- `venv311/.../pydantic/types.py` — Username Password (Mar 30)
+
+### 14.4 Azioni consigliate
+
+| Azione | Priorità |
+|---|---|
+| Marcare i 5 findings su `CodeDump` come "Ignored / False Positive" su GitGuardian dashboard | Bassa |
+| Verificare i findings su `social-attack-inference-bigdata-MUR` separatamente | Fuori scope |
+
+---
+
 ## Appendice A — Elenco File Analizzati
 
 | File | Analizzato in |
@@ -1119,6 +1386,7 @@ Aggiunta auth su tutti gli endpoint foto. **TC di verifica:** TC-54, TC-142.
 | 3.0 | 2026-04-11 | Security team | **Fase 2 test funzionale/regressione.** Aggiunta suite TC-75..TC-125 (51 TC): happy path (TC-75..TC-85), input validation (TC-86..TC-95), edge case (TC-96..TC-105), performance (TC-106..TC-110), frontend-backend integration (TC-111..TC-120), regression post-fix (TC-121..TC-125). Aggiornato §9.5 con note su JWT expiration e token blacklist. Totale: 20 findings, **125 TC**. |
 | 4.0 | 2026-04-11 | Security team | **Fase 3 security testing approfondito.** Aggiunta suite TC-126..TC-175 (50 TC): JWT attacks — alg:none, key confusion, kid injection (TC-126..TC-135); access control granulare e business logic (TC-136..TC-145); file upload security — path traversal, polyglot, MIME spoofing, EXIF (TC-146..TC-155); edge case business logic (TC-156..TC-165); data exposure, debug endpoint CRITICAL, wildcard abuse, mass assignment (TC-166..TC-175). Totale: 20 findings, **175 TC**. |
 | 5.0 | 2026-04-11 | Security team | **Remediation completa V-01..V-20.** Creato `middleware/auth.js` con `requireAuth`/`requireRole`. Fix: prepared statements SQLi (V-01, V-02), env vars DB (V-03), rimosso /api/debug (V-04), CORS whitelist (V-05), JWT al login (V-06), rate limiting (V-09), no stack trace (V-10), .gitignore (V-11), RBAC cantieri/interventi (V-12, V-13, V-17), whitelist PUT (V-14, V-18), IDOR check (V-15, V-16, V-20), fotoRoutes montato. Aggiunta sezione **§10 Post-Fix Remediation**. Totale: **20 findings risolti**, 175 TC. |
+| 6.0 | 2026-05-02 | Security team | **CI/CD Security Pipeline (branch `analysis-tool`).** Configurati 4 tool automatizzati in GitHub Actions: GitGuardian (secret scanning), Semgrep (SAST), Snyk (SCA), SonarCloud (SAST + coverage). Aggiunto `dependabot.yml` per aggiornamenti settimanali dipendenze. Snyk ha rilevato **9 vulnerabilità HIGH** su dipendenze transitive (`bcrypt`, `express`, `jsonwebtoken`). Aggiunte sezioni **§11 CI/CD Security Pipeline** e **§12 SCA Findings (Snyk)**. |
 
 ---
 
