@@ -3,7 +3,6 @@ name: Security Analysis
 on:
   push:
     branches:
-      - master
       - analysis-tool
   pull_request:
     branches:
