@@ -1345,7 +1345,7 @@ Nessuno dei 27 issues è una vulnerabilità di sicurezza diretta. Si tratta di p
 
 ## 14. GitGuardian Findings (v6.0)
 
-Scansione eseguita il **2026-05-02** sull'intera storia git. GitGuardian ha rilevato **10 incidents** totali, di cui **4 relativi al repo `CodeDump`** e 6 relativi ad altri repo (`social-attack-inference-bigdata-MUR`) non in scope.
+Scansione eseguita il **2026-05-02** sull'intera storia git del repo `CodeDump`. GitGuardian ha rilevato **5 incidents**, tutti relativi a file di test.
 
 ### 14.1 Findings su `CodeDump`
 
@@ -1363,16 +1363,7 @@ Tutti i 5 findings su `CodeDump` sono **falsi positivi**: le credenziali rilevat
 
 GitGuardian li ha taggati come `Test file` e `Sensitive file` — confermando che il tool riconosce il contesto ma li segnala comunque per cautela.
 
-### 14.3 Findings fuori scope
-
-6 incidents appartengono al repo `suonatorefelice/social-attack-inference-bigdata-MUR`, non in scope per questo report:
-- `3_evaluation.py` — Generic High Entropy Secret (4 occorrenze, Apr 30)
-- `4_validator_auditor_cloud_ollama_gemma3.py` — Generic High Entropy Secret (Apr 29)
-- `4_validator_auditor_cloud_ollama_gemma4.py` — Generic High Entropy Secret (Apr 29)
-- `venv311/.../register.py` — Username Password (Mar 30)
-- `venv311/.../pydantic/types.py` — Username Password (Mar 30)
-
-### 14.4 Azioni consigliate
+### 14.3 Azioni consigliate
 
 | Azione | Priorità |
 |---|---|
