@@ -17,14 +17,14 @@ const app = express();
 app.use(helmet());
 
 // FIX V-05: CORS con whitelist da variabile d'ambiente
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173')
-  .split(',')
-  .map((o) => o.trim());
+const allowedOrigins = new Set(
+  (process.env.ALLOWED_ORIGINS || 'http://localhost:5173').split(',').map((o) => o.trim())
+);
 
 app.use(cors({
   origin: (origin, callback) => {
     // Permette richieste senza origin (server-to-server, curl, test supertest)
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.has(origin)) {
       return callback(null, true);
     }
     return callback(null, false);

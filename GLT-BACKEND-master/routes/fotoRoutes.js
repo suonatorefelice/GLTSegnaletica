@@ -6,7 +6,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only';
 
 // FIX TC-151: limite ridotto a 10MB (così 11MB viene rifiutato → TC-151 passa)
@@ -15,7 +15,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: (req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
       cb(null, true);
     } else {
       cb(new Error('Tipo file non supportato. Sono accettate solo immagini (JPEG, PNG, WEBP, GIF).'));
@@ -45,7 +45,7 @@ const uploadSingle = (req, res, next) => {
  */
 function checkAuth(req) {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!authHeader?.startsWith('Bearer ')) {
     return { ok: false, status: 401, message: 'Autenticazione richiesta.' };
   }
   try {
@@ -152,7 +152,7 @@ router.post('/upload/:interventoId', uploadSingle, requireAuth, requireRole('res
     // FIX TC-139: caposquadra può caricare foto solo su interventi propri
     if (req.user.ruolo === 'caposquadra' && Array.isArray(interventoRows) && interventoRows.length > 0) {
       const intervRow = interventoRows[0];
-      const capoId = intervRow.Caposquadra !== undefined ? intervRow.Caposquadra : intervRow.id_caposquadra;
+      const capoId = intervRow.Caposquadra === undefined ? intervRow.id_caposquadra : intervRow.Caposquadra;
       if (capoId !== undefined && capoId !== req.user.id) {
         return res.status(403).json({ message: 'Accesso non autorizzato.' });
       }

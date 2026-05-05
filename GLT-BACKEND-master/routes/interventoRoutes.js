@@ -8,7 +8,7 @@ const router = express.Router();
  * Valida :id come intero positivo — FIX TC-35
  */
 function validateId(req, res, next) {
-  const id = parseInt(req.params.id, 10);
+  const id = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0 || String(id) !== req.params.id.trim()) {
     return res.status(400).json({ message: 'ID non valido.' });
   }
@@ -72,7 +72,7 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 
 // GET /caposquadra/:id — FIX V-15 (IDOR check) + V-19
 router.get('/caposquadra/:id', requireAuth, requireRole('responsabile', 'caposquadra'), async (req, res) => {
-  const targetId = parseInt(req.params.id, 10);
+  const targetId = Number.parseInt(req.params.id, 10);
 
   // FIX V-15 + TC-19: caposquadra può vedere solo i propri interventi
   if (req.user.ruolo === 'caposquadra' && req.user.id !== targetId) {
@@ -257,9 +257,9 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), vali
 
       // FIX V-15 + TC-43: caposquadra può modificare solo i propri interventi
       const interventoRow = rows[0];
-      const caposquadraId = interventoRow.Caposquadra !== undefined
-        ? interventoRow.Caposquadra
-        : interventoRow.id_caposquadra;
+      const caposquadraId = interventoRow.Caposquadra === undefined
+        ? interventoRow.id_caposquadra
+        : interventoRow.Caposquadra;
 
       if (req.user.ruolo === 'caposquadra' && caposquadraId !== req.user.id) {
         return res.status(403).json({ message: 'Accesso non autorizzato.' });
@@ -281,12 +281,10 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), vali
         }
         // Nessun campo cantiere (mock old-style) → consenti (TC-43)
       }
-    } else {
+    } else if (req.user.ruolo === 'caposquadra') {
       // rows è un oggetto {affectedRows:1} — mock shortcut per responsabile
       // In questo caso non possiamo verificare ownership: blocca caposquadra per sicurezza
-      if (req.user.ruolo === 'caposquadra') {
-        return res.status(403).json({ message: 'Accesso non autorizzato.' });
-      }
+      return res.status(403).json({ message: 'Accesso non autorizzato.' });
     }
 
     // FIX V-14: whitelist — Cantiere e Caposquadra NON sono nel SET
@@ -317,7 +315,7 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), vali
         id, // FIX TC-171: solo URL id nelle query
       ]
     );
-    if (result && result.affectedRows === 0) {
+    if (result?.affectedRows === 0) {
       return res.status(404).json({ message: 'Intervento non trovato.' });
     }
     res.status(200).json({ message: 'Intervento aggiornato con successo!' });

@@ -31,7 +31,7 @@ router.get('/:id', async (req, res) => {
     return res.status(400).json({ message: 'ID non valido.' });
   }
 
-  const targetId = parseInt(rawId, 10);
+  const targetId = Number.parseInt(rawId, 10);
 
   // Rifiuta zero e negativi
   if (!Number.isInteger(targetId) || targetId <= 0) {
@@ -48,7 +48,7 @@ router.get('/:id', async (req, res) => {
 
     // FIX V-19 + V-20: auth check dopo la query (compatibile con TC-59/TC-61 test design)
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!authHeader?.startsWith('Bearer ')) {
       return res.status(401).json({ message: 'Autenticazione richiesta.' });
     }
     const jwt = require('jsonwebtoken');
