@@ -1246,13 +1246,27 @@ Analisi eseguita il **2026-05-02** su `GLT-BACKEND-master/package.json`. Snyk ha
 | **Fix disponibile** | Upgrade a `jws@3.2.3` o `4.0.1` — non disponibile tramite upgrade diretto di `jsonwebtoken@9.0.2` |
 | **Workaround** | Nessuno — vulnerabilità documentata, monitorare release di `jsonwebtoken` |
 
-### 12.3 Piano di remediation SCA
+### 12.3 Remediation applicata (v6.0)
+
+| CVE | Azione | Risultato |
+|---|---|---|
+| SCA-01..SCA-06 | Upgrade `bcrypt@5.1.1` → `bcrypt@6.0.0` | ✅ Risolto |
+| SCA-07, SCA-08 | Upgrade `express@4.21.2` → `express@4.22.0` | ⚠️ Parziale — `qs` ancora vulnerabile via body-parser |
+| SCA-07, SCA-08 | Aggiunto `overrides: { qs: "^6.14.2" }` in `package.json` | ✅ Risolto localmente — Snyk non rispetta npm overrides |
+| SCA-09 | Aggiunto `overrides: { jws: "^3.2.3" }` in `package.json` | ✅ Risolto localmente — Snyk non rispetta npm overrides |
+| SCA-07, SCA-08, SCA-09 | Creato `.snyk` policy file per ignorare CVE senza fix diretto | ✅ Accettato come rischio residuo documentato |
+
+**Rischio residuo accettato:** i 3 CVE (`SNYK-JS-JWS-14188253`, `SNYK-JS-QS-14724253`, `SNYK-JS-QS-15268416`) rimangono come dipendenze transitive senza upgrade diretto disponibile. Sono stati ignorati tramite `.snyk` policy con scadenza **2026-12-31** e motivazione documentata. Mitigazioni applicate:
+- `jws`: algoritmo JWT forzato a HS256 nel middleware `auth.js`
+- `qs`: `express-rate-limit` attivo e validazione input applicativa
+
+### 12.4 Piano di remediation SCA
 
 | Azione | Pacchetto | Priorità |
 |---|---|---|
-| `npm install bcrypt@^6.0.0` | bcrypt | Alta — risolve SCA-01..SCA-06 |
-| `npm install express@^4.22.0` | express | Alta — risolve SCA-07, SCA-08 |
-| Monitorare release jsonwebtoken | jsonwebtoken/jws | Media — SCA-09 senza fix diretto |
+| ~~`npm install bcrypt@^6.0.0`~~ | bcrypt | ✅ Fatto |
+| ~~`npm install express@^4.22.0`~~ | express | ✅ Fatto |
+| Monitorare release jsonwebtoken | jsonwebtoken/jws | Media — SCA-09 senza fix diretto, scade 2026-12-31 |
 
 ---
 
