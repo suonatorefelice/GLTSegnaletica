@@ -1310,10 +1310,12 @@ SonarCloud ha rilevato 8 test case che non contengono `expect()` — considerati
 
 ### 13.3 Critical — Cognitive Complexity eccessiva
 
-| File | Riga | Descrizione |
-|---|---|---|
-| `cantiereRoutes.js` | L32 | Cognitive Complexity 16 > 15 — refactoring funzione richiesto |
-| `interventoRoutes.js` | L242 | Cognitive Complexity 28 > 15 — funzione da spezzare |
+| File | Riga | Complexity | Soglia | Stato |
+|---|---|---|---|---|
+| `cantiereRoutes.js` | L32 | 16 | 15 | ⚠️ Accettato — refactoring non applicato |
+| `interventoRoutes.js` | L242 | 25 (ridotta da 28) | 15 | ⚠️ Accettato — refactoring non applicato |
+
+**Motivazione:** la funzione `PUT /:id` di `interventoRoutes.js` (L242) gestisce una logica di ownership complessa e intenzionale che coinvolge tre ruoli (`responsabile`, `caposquadra`, mock pattern) e due percorsi di verifica (`cantiereResponsabile`, `Cantiere`). Il refactoring in helper function più piccole richiederebbe modifiche strutturali significative con alto rischio di regressione sui 163 test esistenti. Il rischio è mitigato dalla copertura test completa della funzione (TC-47, TC-48, TC-130, TC-43, TC-171). Accettato come debito tecnico da risolvere in una fase successiva dedicata al refactoring.
 
 ### 13.4 Major — Optional chaining e struttura if/else
 
