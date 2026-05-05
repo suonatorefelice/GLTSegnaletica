@@ -1,6 +1,11 @@
 node_modules
-.env
+.env*
 .git
 tests
 *.md
 docker
+docs
+.claude
+*.log
+npm-debug.log*
+.DS_Store
