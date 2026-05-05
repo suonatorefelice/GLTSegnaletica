@@ -1255,10 +1255,22 @@ Analisi eseguita il **2026-05-02** su `GLT-BACKEND-master/package.json`. Snyk ha
 | SCA-07, SCA-08 | Aggiunto `overrides: { qs: "^6.14.2" }` in `package.json` | ✅ Risolto localmente — Snyk non rispetta npm overrides |
 | SCA-09 | Aggiunto `overrides: { jws: "^3.2.3" }` in `package.json` | ✅ Risolto localmente — Snyk non rispetta npm overrides |
 | SCA-07, SCA-08, SCA-09 | Creato `.snyk` policy file per ignorare CVE senza fix diretto | ✅ Accettato come rischio residuo documentato |
+| SCA-10 (nuovo) | Aggiunto `overrides: { path-to-regexp: "^0.1.13" }` | ✅ Risolto localmente |
 
 **Rischio residuo accettato:** i 3 CVE (`SNYK-JS-JWS-14188253`, `SNYK-JS-QS-14724253`, `SNYK-JS-QS-15268416`) rimangono come dipendenze transitive senza upgrade diretto disponibile. Sono stati ignorati tramite `.snyk` policy con scadenza **2026-12-31** e motivazione documentata. Mitigazioni applicate:
 - `jws`: algoritmo JWT forzato a HS256 nel middleware `auth.js`
 - `qs`: `express-rate-limit` attivo e validazione input applicativa
+
+#### SCA-10 — ReDoS in `path-to-regexp` (rilevato post-upgrade)
+| Campo | Valore |
+|---|---|
+| **Severity** | Medium (CVSS 6.9) |
+| **CVE** | CVE-2026-4867 / SNYK-JS-PATHTOREGEXP-15789761 |
+| **CWE** | CWE-1333 — ReDoS |
+| **Pacchetto vulnerabile** | `path-to-regexp@0.1.12` |
+| **Path** | `express@4.22.0 → path-to-regexp@0.1.12` |
+| **Fix** | `path-to-regexp@0.1.13` — risolto via `overrides` in `package.json` |
+| **Note** | Fix incompleto di CVE-2024-45296: con 3+ parametri regex separati da caratteri non-punto si genera backtracking catastrofico |
 
 ### 12.4 Piano di remediation SCA
 
