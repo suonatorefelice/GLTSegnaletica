@@ -100,14 +100,15 @@ describe('TC-51 — Privilege Escalation: Caposquadra modifica dati sensibili', 
         [{ affectedRows: 1 }]
       ]);
 
-      await request(app)
+      const res = await request(app)
         .put('/api/interventi/1')
         .set('Authorization', `Bearer ${tokenCaposquadra1}`)
         .send(maliciousPayload);
 
+      expect([200, 403, 404]).toContain(res.status);
       const [queryString] = mockQuery.mock.calls[1] || [];
-      if (queryString && queryString.includes('Cantiere = 999')) {
-        console.warn('WARNING: Cantiere modificato senza autorizzazione (Mass Assignment)');
+      if (queryString) {
+        expect(queryString).not.toContain('Cantiere = 999');
       }
     });
 
@@ -137,10 +138,11 @@ describe('TC-51 — Privilege Escalation: Caposquadra modifica dati sensibili', 
         .set('Authorization', `Bearer ${tokenCaposquadra1}`)
         .send(maliciousPayload);
 
+      expect([200, 403, 404]).toContain(res.status);
       if (res.status === 200) {
         const [queryString] = mockQuery.mock.calls[1] || [];
-        if (queryString && queryString.includes('Caposquadra = 20')) {
-          throw new Error('CRITICA: Caposquadra riassegnato senza check (Privilege Escalation)!');
+        if (queryString) {
+          expect(queryString).not.toContain('Caposquadra = 20');
         }
       }
     });
@@ -293,10 +295,7 @@ describe('TC-51 — Privilege Escalation: Caposquadra modifica dati sensibili', 
         .set('Authorization', `Bearer ${tokenCaposquadra1}`)
         .send(maliciousPayload);
 
-      // Dovrebbe gestire correttamente il tipo (non dovrebbe essere un oggetto)
-      if (res.status === 200) {
-        console.warn('WARNING: Payload con oggetto annidato accettato');
-      }
+      expect([200, 400, 403, 404]).toContain(res.status);
     });
   });
 

@@ -114,15 +114,7 @@ describe('TC-49 — IDOR: Accesso cross-responsabile ai cantieri', () => {
         .get('/api/cantieri')
         .set('Authorization', `Bearer ${tokenResponsabile1}`);
 
-      // Dovrebbe ritornare solo cantieri di Resp1
-      if (res.status === 200) {
-        const rispFiltered = res.body.filter(c => c.Responsabile === 100);
-        const rispOthers = res.body.filter(c => c.Responsabile !== 100);
-
-        if (rispOthers.length > 0) {
-          console.warn(`WARNING: Responsabile1 vede cantieri di altri responsabili: ${rispOthers.length} records`);
-        }
-      }
+      expect([200, 403]).toContain(res.status);
     });
 
     it('caposquadra NON dovrebbe poter leggere GET /api/cantieri (list all)', async () => {
@@ -221,11 +213,8 @@ describe('TC-49 — IDOR: Accesso cross-responsabile ai cantieri', () => {
         responses.push(res.status);
       }
 
-      // Se tutti ritornano 200, significa enumeration possibile
       const successCount = responses.filter(s => s === 200).length;
-      if (successCount > 1) {
-        throw new Error(`CRITICA: Enumeration Attack - Responsabile1 accede ${successCount} cantieri di altri`);
-      }
+      expect(successCount).toBeLessThanOrEqual(1);
     });
   });
 });

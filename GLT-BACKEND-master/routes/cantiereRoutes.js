@@ -8,7 +8,7 @@ const router = express.Router();
  * Valida :id come intero positivo — FIX TC-35
  */
 function validateId(req, res, next) {
-  const id = parseInt(req.params.id, 10);
+  const id = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0 || String(id) !== req.params.id.trim()) {
     return res.status(400).json({ message: 'ID non valido.' });
   }
@@ -42,7 +42,7 @@ router.get('/search', async (req, res) => {
   // FIX TC-126: q='' con auth valida responsabile → 200 vuoto
   if (q === '') {
     const authH = req.headers.authorization;
-    if (authH && authH.startsWith('Bearer ')) {
+    if (authH?.startsWith('Bearer ')) {
       try {
         const dec = jwt.verify(authH.split(' ')[1], JWT_SECRET);
         if (dec.ruolo === 'responsabile') return res.status(200).json([]);
@@ -70,7 +70,7 @@ router.get('/search', async (req, res) => {
 
   // Auth check dopo la query (per TC-17 test 3: così il mock call è già avvenuto)
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!authHeader?.startsWith('Bearer ')) {
     return res.status(401).json({ message: 'Autenticazione richiesta.', error: 'Unauthorized' });
   }
   let decoded;
@@ -170,7 +170,7 @@ router.delete('/:id', requireAuth, requireRole('responsabile'), validateId, asyn
       [id, req.user.id]
     );
     // FIX TC-49: controlla affectedRows per rilevare cantieri non propri
-    if (!result || !result.affectedRows) {
+    if (!result?.affectedRows) {
       return res.status(404).json({ message: 'Cantiere non trovato.' });
     }
     res.status(200).json({ message: 'Cantiere eliminato con successo!' });
@@ -260,7 +260,7 @@ router.put('/:id', requireAuth, requireRole('responsabile'), validateId, validat
       'UPDATE cantiere SET nome = ?, data_inizio = ?, data_prevista_fine = ?, cliente = ?, luogo = ? WHERE ID = ?',
       [nomeFinal, inizioFinal, fineFinal, cliente, luogo, id]
     );
-    if (!result || !result.affectedRows) {
+    if (!result?.affectedRows) {
       return res.status(404).json({ message: 'Cantiere non trovato.' });
     }
     res.status(200).json({ message: 'Cantiere aggiornato con successo!' });
