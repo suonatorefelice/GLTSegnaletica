@@ -119,8 +119,11 @@ router.get('/:id/immagine', async (req, res) => {
     if (rows.length === 0 || !rows[0].immagine) {
       return res.status(404).json({ message: 'Foto non trovata.' });
     }
-    res.set('Content-Type', rows[0].mime_type || 'image/jpeg');
-    res.send(rows[0].immagine);
+    const mimeType = ALLOWED_MIME_TYPES.has(rows[0].mime_type) ? rows[0].mime_type : 'image/jpeg';
+    res.set('Content-Type', mimeType);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Disposition', 'inline');
+    return res.end(rows[0].immagine);
   } catch (error) {
     console.error("Errore nel recupero dell'immagine:", error.code);
     res.status(500).json({ message: "Errore durante il recupero dell'immagine." });
