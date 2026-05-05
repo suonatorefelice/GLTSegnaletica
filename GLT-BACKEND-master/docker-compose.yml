@@ -9,7 +9,7 @@ services:
       - db_data:/var/lib/mysql
       - ./docker/glt_segnaletica.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root ${DB_PASSWORD:+-p$DB_PASSWORD} || exit 1"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root $${MYSQL_ROOT_PASSWORD:+-p$$MYSQL_ROOT_PASSWORD} --silent || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 10
