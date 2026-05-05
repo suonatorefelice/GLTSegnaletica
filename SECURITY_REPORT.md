@@ -1,6 +1,6 @@
 # Security Report — GLT Segnaletica
-**Versione:** 6.0
-**Data:** 2026-05-02
+**Versione:** 7.0
+**Data:** 2026-05-05
 **Classificazione:** RISERVATO — USO INTERNO
 **Autore:** [TODO: inserire nome analista]
 **Revisore:** [TODO: inserire nome revisore]
@@ -10,6 +10,8 @@
 > **v5.0:** tutte le 20 vulnerabilità V-01..V-20 sono state risolte. Vedere **§10 — Post-Fix Remediation** per i dettagli tecnici di ogni fix applicato al codice sorgente.
 >
 > **v6.0 (branch `analysis-tool`):** aggiunta pipeline CI/CD di security analysis con 4 tool automatizzati (GitGuardian, Semgrep, Snyk, SonarCloud). Snyk ha rilevato 9 nuove vulnerabilità HIGH su dipendenze npm (SCA). Vedere **§11 — CI/CD Security Pipeline** e **§12 — SCA Findings (Snyk)**.
+>
+> **v7.0 (branch `containerization`):** aggiunta analisi di sicurezza della containerizzazione Docker (Dockerfile + docker-compose.yml). Rilevati 3 finding specifici (CONT-01..CONT-03). Vedere **§16 — Containerizzazione Docker**.
 
 ---
 
@@ -46,6 +48,7 @@ Le criticità più gravi sono:
 | Frontend React (`GLT-master/`) | Sì |
 | Backend Express (`GLT-BACKEND-master/`) | Sì |
 | Schema database (`glt_segnaletica.sql`) | Sì |
+| Infrastruttura Docker (Dockerfile, docker-compose.yml) | Sì — v7.0 |
 | Infrastruttura cloud / server | [TODO — PLACEHOLDER] |
 | Test di penetrazione dinamici (DAST) | [TODO — PLACEHOLDER] |
 | Analisi dipendenze (SCA) | [TODO — PLACEHOLDER] |
@@ -1416,6 +1419,157 @@ Il job Semgrep è configurato con `--error` e termina con exit code 1 in presenz
 
 ---
 
+## 16. Containerizzazione Docker (branch `containerization`, v7.0)
+
+### 16.1 Obiettivo
+
+Nella fase `containerization` sono stati aggiunti i file necessari per avviare il backend GLT (Node.js + MySQL) con un singolo `docker compose up`. I file introdotti sono:
+
+| File | Descrizione |
+|---|---|
+| `Dockerfile` | Immagine Node.js single-stage basata su `node:24-alpine` |
+| `docker-compose.yml` | Orchestrazione dei servizi `db` (MySQL 8) e `app` (backend) |
+| `docker/glt_segnaletica.sql` | Script SQL di inizializzazione dello schema e dei dati di test |
+| `.dockerignore` | Esclude dal build context: `node_modules`, `.env`, `.git`, `tests`, `*.md`, `docker` |
+
+### 16.2 Architettura Docker
+
+```
+[Host - porta 5001]
+        |
+        | docker expose
+        v
+[Container app — node:24-alpine]
+        |
+        | Docker internal network (TCP db:3306)
+        v
+[Container db — mysql:8]
+        |
+        | Volume montato in /docker-entrypoint-initdb.d/init.sql (read-only)
+        v
+[docker/glt_segnaletica.sql — schema + seed]
+```
+
+**Dipendenze di avvio:** il container `app` parte solo quando `db` supera l'healthcheck (`mysqladmin ping`). Healthcheck configurato con `interval: 5s`, `timeout: 5s`, `retries: 10`, `start_period: 30s`.
+
+### 16.3 Analisi di sicurezza — Elementi positivi
+
+| Elemento | Valutazione |
+|---|---|
+| `node:24-alpine` come base image | Superficie d'attacco minima — nessuna shell bash, nessun package manager OS |
+| `npm ci --omit=dev` | Le dev-dependencies (Jest, Supertest, ecc.) non sono incluse nell'immagine di produzione |
+| Secrets via `env_file: .env` + `environment:` | Nessuna credenziale hardcoded nel `docker-compose.yml` o nel `Dockerfile` |
+| `.env` nel `.dockerignore` | Il file con le credenziali non entra mai nel build context → non tracciabile nell'immagine |
+| SQL init script montato come `:ro` | Il file SQL è read-only nel container — non modificabile a runtime |
+| Porta MySQL 3306 non esposta all'host | Il DB è raggiungibile solo all'interno della rete Docker interna |
+| `depends_on: condition: service_healthy` | L'app non parte prima che MySQL sia pronto — elimina race condition di avvio |
+| `restart: on-failure` | Riavvio controllato — non `always`, non riavvia se il crash è intenzionale (es. exit 0) |
+
+### 16.4 Finding di sicurezza
+
+#### CONT-01 — Processo Node.js eseguito come root `MEDIUM`
+
+| Campo | Valore |
+|---|---|
+| **Severity** | MEDIUM |
+| **File** | `Dockerfile` |
+| **CWE** | CWE-269 — Improper Privilege Management |
+
+**Descrizione:** il `Dockerfile` non crea un utente non-privilegiato. Il processo `node server.js` viene eseguito come `root` (UID 0) all'interno del container. Se un attaccante ottiene Remote Code Execution tramite una vulnerabilità nell'applicazione, opera con i privilegi massimi nel container.
+
+**Codice attuale:**
+```dockerfile
+FROM node:24-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+EXPOSE 5001
+CMD ["node", "server.js"]
+```
+
+**Remediation consigliata:**
+```dockerfile
+FROM node:24-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
+EXPOSE 5001
+CMD ["node", "server.js"]
+```
+
+**Impatto della remediation:** il processo gira come `appuser` (UID non-root). In caso di container escape, l'attaccante non ha privilegi root sull'host (se non è configurato `privileged: true`).
+
+---
+
+#### CONT-02 — `MYSQL_ALLOW_EMPTY_PASSWORD: "yes"` in docker-compose `LOW`
+
+| Campo | Valore |
+|---|---|
+| **Severity** | LOW |
+| **File** | `docker-compose.yml` |
+| **CWE** | CWE-521 — Weak Password Requirements |
+
+**Descrizione:** il servizio `db` è configurato con `MYSQL_ALLOW_EMPTY_PASSWORD: "yes"` per supportare ambienti di sviluppo con `DB_PASSWORD` vuota. In produzione, se la variabile `DB_PASSWORD` non è definita nel `.env`, MySQL accetta connessioni senza password.
+
+**Configurazione attuale:**
+```yaml
+db:
+  image: mysql:8
+  environment:
+    MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    MYSQL_DATABASE: ${DB_NAME}
+    MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+```
+
+**Remediation consigliata (produzione):** rimuovere `MYSQL_ALLOW_EMPTY_PASSWORD` e assicurarsi che `DB_PASSWORD` sia sempre definita e non vuota. Aggiungere validazione in `docker-entrypoint.sh` o in un CI check:
+```bash
+[ -z "$DB_PASSWORD" ] && echo "ERROR: DB_PASSWORD non definita" && exit 1
+```
+
+**Nota:** il rischio è mitigato dal fatto che la porta 3306 non è esposta all'host — un attaccante esterno non può raggiungere MySQL direttamente.
+
+---
+
+#### CONT-03 — Credenziali di test nello script SQL di inizializzazione `INFO`
+
+| Campo | Valore |
+|---|---|
+| **Severity** | INFO |
+| **File** | `docker/glt_segnaletica.sql` |
+| **CWE** | CWE-798 — Use of Hard-coded Credentials |
+
+**Descrizione:** lo script SQL di inizializzazione contiene credenziali di test predefinite (`mcoordinati / Password1!`, `csquadra / Password1!`) che vengono inserite nel database al primo avvio del container. Queste credenziali sono documentate nel report e note a chiunque abbia accesso al repository.
+
+**Remediation consigliata:** per un deployment in produzione, sostituire le credenziali di test con password generate casualmente tramite un secret manager (Vault, AWS Secrets Manager) o uno script di seed separato che legga le password da variabili d'ambiente.
+
+**Nota:** questo finding è accettabile in un contesto di sviluppo/test. Il file è usato esclusivamente per inizializzare il DB di sviluppo e non dovrebbe essere incluso in un'immagine di produzione.
+
+### 16.5 Riepilogo finding containerizzazione
+
+| ID | Severity | Titolo | File | Stato |
+|---|---|---|---|---|
+| CONT-01 | MEDIUM | Processo Node.js eseguito come root | `Dockerfile` | ⚠️ Aperto |
+| CONT-02 | LOW | `MYSQL_ALLOW_EMPTY_PASSWORD` abilitato | `docker-compose.yml` | ⚠️ Aperto (dev only) |
+| CONT-03 | INFO | Credenziali di test nello script SQL | `docker/glt_segnaletica.sql` | ✅ Accettato (dev/test) |
+
+### 16.6 Comandi di riferimento
+
+| Comando | Descrizione |
+|---|---|
+| `docker compose up --build` | Avvia lo stack con rebuild dell'immagine app |
+| `docker compose up` | Avvia lo stack senza rebuild |
+| `docker compose ps` | Verifica stato e health dei servizi |
+| `docker compose down` | Ferma lo stack, mantiene il volume `db_data` |
+| `docker compose down -v` | Ferma lo stack e cancella il volume MySQL (reset completo) |
+| `docker compose logs app` | Logs del backend Node.js |
+| `docker compose logs db` | Logs di MySQL |
+
+---
+
 ## Appendice A — Elenco File Analizzati
 
 | File | Analizzato in |
@@ -1434,6 +1588,10 @@ Il job Semgrep è configurato con `--error` e termina con exit code 1 in presenz
 | `GLT-master/src/pages/*.jsx` | [TODO] |
 | `GLT-master/src/components/*.jsx` | [TODO — parziale] |
 | `glt_segnaletica.sql` | v1.0 (schema) |
+| `GLT-BACKEND-master/Dockerfile` | v7.0 (containerizzazione) |
+| `GLT-BACKEND-master/docker-compose.yml` | v7.0 (containerizzazione) |
+| `GLT-BACKEND-master/docker/glt_segnaletica.sql` | v7.0 (containerizzazione) |
+| `GLT-BACKEND-master/.dockerignore` | v7.0 (containerizzazione) |
 
 ---
 
@@ -1448,6 +1606,7 @@ Il job Semgrep è configurato con `--error` e termina con exit code 1 in presenz
 | 4.0 | 2026-04-11 | Security team | **Fase 3 security testing approfondito.** Aggiunta suite TC-126..TC-175 (50 TC): JWT attacks — alg:none, key confusion, kid injection (TC-126..TC-135); access control granulare e business logic (TC-136..TC-145); file upload security — path traversal, polyglot, MIME spoofing, EXIF (TC-146..TC-155); edge case business logic (TC-156..TC-165); data exposure, debug endpoint CRITICAL, wildcard abuse, mass assignment (TC-166..TC-175). Totale: 20 findings, **175 TC**. |
 | 5.0 | 2026-04-11 | Security team | **Remediation completa V-01..V-20.** Creato `middleware/auth.js` con `requireAuth`/`requireRole`. Fix: prepared statements SQLi (V-01, V-02), env vars DB (V-03), rimosso /api/debug (V-04), CORS whitelist (V-05), JWT al login (V-06), rate limiting (V-09), no stack trace (V-10), .gitignore (V-11), RBAC cantieri/interventi (V-12, V-13, V-17), whitelist PUT (V-14, V-18), IDOR check (V-15, V-16, V-20), fotoRoutes montato. Aggiunta sezione **§10 Post-Fix Remediation**. Totale: **20 findings risolti**, 175 TC. |
 | 6.0 | 2026-05-02 | Security team | **CI/CD Security Pipeline (branch `analysis-tool`).** Configurati 4 tool automatizzati in GitHub Actions: GitGuardian (secret scanning), Semgrep (SAST), Snyk (SCA), SonarCloud (SAST + coverage). Aggiunto `dependabot.yml` per aggiornamenti settimanali dipendenze. Snyk ha rilevato **9 vulnerabilità HIGH** su dipendenze transitive (`bcrypt`, `express`, `jsonwebtoken`). Semgrep ha rilevato **1 finding bloccante XSS** in `fotoRoutes.js:123`. GitGuardian ha rilevato **5 false positive** su credenziali nei file di test. SonarCloud ha rilevato **27 code smell** (nessuna vulnerabilità diretta). **Stato pipeline: non passa** — Snyk blocca per 9 CVE HIGH, Semgrep blocca per XSS. I finding sono documentati in §12, §13, §14, §15 e richiedono remediation prima del merge su `master`. |
+| 7.0 | 2026-05-05 | Security team | **Containerizzazione Docker (branch `containerization`).** Aggiunta analisi di sicurezza dei file Docker introdotti: `Dockerfile` (node:24-alpine, single-stage), `docker-compose.yml` (MySQL 8 + Node.js, healthcheck, depends_on, restart: on-failure), `docker/glt_segnaletica.sql` (script SQL init), `.dockerignore`. Rilevati **3 finding** specifici: CONT-01 (MEDIUM — processo Node.js eseguito come root nel container), CONT-02 (LOW — `MYSQL_ALLOW_EMPTY_PASSWORD` abilitato per dev), CONT-03 (INFO — credenziali di test nell'SQL init, accettato in dev/test). Aggiornata Appendice A con i 4 nuovi file. Aggiornato §2 Scope con infrastruttura Docker. |
 
 ---
 
