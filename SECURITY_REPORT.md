@@ -1450,7 +1450,7 @@ Nella fase `containerization` sono stati aggiunti i file necessari per avviare i
 [docker/glt_segnaletica.sql — schema + seed]
 ```
 
-**Dipendenze di avvio:** il container `app` parte solo quando `db` supera l'healthcheck (`mysqladmin ping`). Healthcheck configurato con `interval: 5s`, `timeout: 5s`, `retries: 10`, `start_period: 30s`.
+**Dipendenze di avvio:** il container `app` parte solo quando `db` supera l'healthcheck TCP (`mysqladmin ping -h 127.0.0.1`). Healthcheck configurato con `interval: 5s`, `timeout: 5s`, `retries: 10`, `start_period: 30s`. La scelta di `127.0.0.1` (TCP) anziché `localhost` (Unix socket) è fondamentale — vedere CONT-04.
 
 ### 16.3 Analisi di sicurezza — Elementi positivi
 
@@ -1548,6 +1548,41 @@ db:
 
 **Nota:** questo finding è accettabile in un contesto di sviluppo/test. Il file è usato esclusivamente per inizializzare il DB di sviluppo e non dovrebbe essere incluso in un'immagine di produzione.
 
+#### CONT-04 — Race condition nell'healthcheck: `localhost` vs `127.0.0.1` `LOW` → **RISOLTO**
+
+| Campo | Valore |
+|---|---|
+| **Severity** | LOW |
+| **File** | `docker-compose.yml` |
+| **CWE** | CWE-362 — Race Condition |
+
+**Descrizione:** l'healthcheck originale usava `-h localhost`, che in MySQL forza la connessione via **Unix socket** anziché TCP. Il container MySQL, durante la prima inizializzazione, avvia un **server temporaneo** (`--skip-networking`) per eseguire gli script SQL di init. Questo server risponde alle connessioni Unix socket, quindi l'healthcheck passava durante la fase di init. Docker marcava `db` come `healthy` e avviava `app`, ma MySQL spegneva il server temporaneo e lo riavviava come server permanente — causando un `ECONNREFUSED` all'app durante il breve gap di riavvio.
+
+**Configurazione vulnerabile:**
+```yaml
+healthcheck:
+  test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root ${DB_PASSWORD:+-p$DB_PASSWORD} || exit 1"]
+```
+
+**Comportamento del server temporaneo MySQL:**
+
+| | Server temporaneo (init) | Server permanente |
+|---|---|---|
+| `-h localhost` (Unix socket) | ✅ risponde → falso positivo | ✅ risponde |
+| `-h 127.0.0.1` (TCP) | ❌ `--skip-networking` → FAIL | ✅ risponde → healthcheck corretto |
+
+**Configurazione corretta applicata:**
+```yaml
+healthcheck:
+  test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root $${MYSQL_ROOT_PASSWORD:+-p$$MYSQL_ROOT_PASSWORD} --silent || exit 1"]
+```
+
+Con `-h 127.0.0.1` l'healthcheck usa TCP, che è disabilitato sul server temporaneo (`--skip-networking`). Il check passerà solo quando il server MySQL permanente accetta connessioni TCP sulla porta 3306. Questo elimina la race condition.
+
+**Nota `$$MYSQL_ROOT_PASSWORD`:** in docker-compose YAML, `$$VAR` viene espanso a `$VAR` da docker-compose prima di passarlo alla shell del container, dove la shell lo valuta come variabile d'ambiente del container. L'operatore `${:+-p...}` gestisce correttamente il caso di password vuota (dev).
+
+---
+
 ### 16.5 Riepilogo finding containerizzazione
 
 | ID | Severity | Titolo | File | Stato |
@@ -1555,6 +1590,7 @@ db:
 | CONT-01 | MEDIUM | Processo Node.js eseguito come root | `Dockerfile` | ⚠️ Aperto |
 | CONT-02 | LOW | `MYSQL_ALLOW_EMPTY_PASSWORD` abilitato | `docker-compose.yml` | ⚠️ Aperto (dev only) |
 | CONT-03 | INFO | Credenziali di test nello script SQL | `docker/glt_segnaletica.sql` | ✅ Accettato (dev/test) |
+| CONT-04 | LOW | Race condition healthcheck `localhost` vs `127.0.0.1` | `docker-compose.yml` | ✅ Risolto |
 
 ### 16.6 Comandi di riferimento
 
@@ -1606,7 +1642,7 @@ db:
 | 4.0 | 2026-04-11 | Security team | **Fase 3 security testing approfondito.** Aggiunta suite TC-126..TC-175 (50 TC): JWT attacks — alg:none, key confusion, kid injection (TC-126..TC-135); access control granulare e business logic (TC-136..TC-145); file upload security — path traversal, polyglot, MIME spoofing, EXIF (TC-146..TC-155); edge case business logic (TC-156..TC-165); data exposure, debug endpoint CRITICAL, wildcard abuse, mass assignment (TC-166..TC-175). Totale: 20 findings, **175 TC**. |
 | 5.0 | 2026-04-11 | Security team | **Remediation completa V-01..V-20.** Creato `middleware/auth.js` con `requireAuth`/`requireRole`. Fix: prepared statements SQLi (V-01, V-02), env vars DB (V-03), rimosso /api/debug (V-04), CORS whitelist (V-05), JWT al login (V-06), rate limiting (V-09), no stack trace (V-10), .gitignore (V-11), RBAC cantieri/interventi (V-12, V-13, V-17), whitelist PUT (V-14, V-18), IDOR check (V-15, V-16, V-20), fotoRoutes montato. Aggiunta sezione **§10 Post-Fix Remediation**. Totale: **20 findings risolti**, 175 TC. |
 | 6.0 | 2026-05-02 | Security team | **CI/CD Security Pipeline (branch `analysis-tool`).** Configurati 4 tool automatizzati in GitHub Actions: GitGuardian (secret scanning), Semgrep (SAST), Snyk (SCA), SonarCloud (SAST + coverage). Aggiunto `dependabot.yml` per aggiornamenti settimanali dipendenze. Snyk ha rilevato **9 vulnerabilità HIGH** su dipendenze transitive (`bcrypt`, `express`, `jsonwebtoken`). Semgrep ha rilevato **1 finding bloccante XSS** in `fotoRoutes.js:123`. GitGuardian ha rilevato **5 false positive** su credenziali nei file di test. SonarCloud ha rilevato **27 code smell** (nessuna vulnerabilità diretta). **Stato pipeline: non passa** — Snyk blocca per 9 CVE HIGH, Semgrep blocca per XSS. I finding sono documentati in §12, §13, §14, §15 e richiedono remediation prima del merge su `master`. |
-| 7.0 | 2026-05-05 | Security team | **Containerizzazione Docker (branch `containerization`).** Aggiunta analisi di sicurezza dei file Docker introdotti: `Dockerfile` (node:24-alpine, single-stage), `docker-compose.yml` (MySQL 8 + Node.js, healthcheck, depends_on, restart: on-failure), `docker/glt_segnaletica.sql` (script SQL init), `.dockerignore`. Rilevati **3 finding** specifici: CONT-01 (MEDIUM — processo Node.js eseguito come root nel container), CONT-02 (LOW — `MYSQL_ALLOW_EMPTY_PASSWORD` abilitato per dev), CONT-03 (INFO — credenziali di test nell'SQL init, accettato in dev/test). Aggiornata Appendice A con i 4 nuovi file. Aggiornato §2 Scope con infrastruttura Docker. |
+| 7.0 | 2026-05-05 | Security team | **Containerizzazione Docker (branch `containerization`).** Aggiunta analisi di sicurezza dei file Docker introdotti: `Dockerfile` (node:24-alpine, single-stage), `docker-compose.yml` (MySQL 8 + Node.js, healthcheck, depends_on, restart: on-failure), `docker/glt_segnaletica.sql` (script SQL init), `.dockerignore`. Rilevati **4 finding** specifici: CONT-01 (MEDIUM — processo Node.js eseguito come root nel container), CONT-02 (LOW — `MYSQL_ALLOW_EMPTY_PASSWORD` abilitato per dev), CONT-03 (INFO — credenziali di test nell'SQL init, accettato in dev/test), CONT-04 (LOW — race condition healthcheck `localhost` vs `127.0.0.1` → **risolto** con TCP force). Fix applicato: healthcheck cambiato da `-h localhost` (Unix socket) a `-h 127.0.0.1` (TCP) per evitare falso positivo sul server temporaneo MySQL durante init. Aggiornata Appendice A con i 4 nuovi file. Aggiornato §2 Scope con infrastruttura Docker. |
 
 ---
 
