@@ -71,7 +71,7 @@ jobs:
       - name: Snyk test
         uses: snyk/actions/node@master
         with:
-          args: --severity-threshold=high --file=GLT-BACKEND-master/package.json
+          args: --severity-threshold=high --file=GLT-BACKEND-master/package.json --policy-path=GLT-BACKEND-master/.snyk
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
