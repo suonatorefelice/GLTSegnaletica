@@ -1,6 +1,6 @@
 # Security Report — GLT Segnaletica
-**Versione:** 7.0
-**Data:** 2026-05-05
+**Versione:** 8.0
+**Data:** 2026-05-06
 **Classificazione:** RISERVATO — USO INTERNO
 **Autore:** [TODO: inserire nome analista]
 **Revisore:** [TODO: inserire nome revisore]
@@ -12,6 +12,8 @@
 > **v6.0 (branch `analysis-tool`):** aggiunta pipeline CI/CD di security analysis con 4 tool automatizzati (GitGuardian, Semgrep, Snyk, SonarCloud). Snyk ha rilevato 9 nuove vulnerabilità HIGH su dipendenze npm (SCA). Vedere **§11 — CI/CD Security Pipeline** e **§12 — SCA Findings (Snyk)**.
 >
 > **v7.0 (branch `containerization`):** aggiunta analisi di sicurezza della containerizzazione Docker (Dockerfile + docker-compose.yml). Rilevati 3 finding specifici (CONT-01..CONT-03). Vedere **§16 — Containerizzazione Docker**.
+>
+> **v8.0 (branch `github-actions`):** pipeline CI/CD espansa con Docker Build, Trivy container scan e OWASP ZAP DAST. Trivy ha rilevato 1 CVE MEDIUM (CVE-2026-42338) in `ip-address@10.1.0` bundlato in npm → rimosso `npm install -g npm@latest` dal Dockerfile. SonarCloud ha rilevato nuove issue su codice sorgente → applicate remediation su 7 file (Dockerfile, SQL, routes, React). Aggiunte esclusioni `sonar.issue.ignore.multicriteria` per 10 regole sui file di test. Vedere **§17 — Pipeline v8.0**, **§18 — Trivy**, **§19 — ZAP**, **§20 — SonarCloud Remediation v8.0**.
 
 ---
 
@@ -1093,63 +1095,101 @@ Aggiunta auth su tutti gli endpoint foto. **TC di verifica:** TC-54, TC-142.
 
 ---
 
-## 11. CI/CD Security Pipeline (branch `analysis-tool`, v6.0)
+## 11. CI/CD Security Pipeline
 
-### 11.1 Obiettivo
+### 11.1 Evoluzione della pipeline
 
-Nella fase `analysis-tool` è stata configurata una pipeline GitHub Actions (`.github/workflows/security.yml`) che esegue automaticamente 4 tool di security ad ogni push sul branch `analysis-tool` e ad ogni PR verso `master`. I job girano in parallelo.
-
-### 11.2 Tool integrati
-
-| Tool | Tipo | Job name | Secret richiesto |
+| Versione | Branch | Workflow | Tool aggiunti |
 |---|---|---|---|
-| **SonarCloud** | SAST + code quality + coverage | `sonarcloud` | `SONAR_TOKEN` |
-| **Semgrep** | SAST (regole OWASP, Node.js, JWT, SQLi) | `semgrep` | `SEMGREP_APP_TOKEN` |
-| **Snyk** | SCA — vulnerabilità dipendenze npm | `snyk` | `SNYK_TOKEN` |
-| **GitGuardian** | Secret scanning su tutta la storia git | `gitguardian` | `GITGUARDIAN_API_KEY` |
+| v6.0 | `analysis-tool` | `security.yml` | SonarCloud, Semgrep, Snyk, GitGuardian |
+| v8.0 | `github-actions` | `ci-cd.yml` | Docker Build, Trivy, OWASP ZAP, Docker Push |
 
-### 11.3 Come funziona la GitHub Action
+### 11.2 Pipeline v8.0 — Architettura completa
 
-Il file `.github/workflows/security.yml` definisce 4 job indipendenti che partono in parallelo:
+Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenziale:
+
+```
+[1] test (Jest + coverage)
+        |
+        v
+[2] sonarcloud | semgrep | snyk | gitguardian   ← paralleli
+        |
+        v
+[3] docker-build
+        |
+        v
+[4] trivy | zap                                 ← paralleli
+        |
+        v
+[5] docker-push (solo su push, non su PR)
+```
+
+### 11.3 Tool integrati (v8.0)
+
+| Tool | Tipo | Job name | Blocca pipeline | Secret richiesto |
+|---|---|---|---|---|
+| **Jest** | Unit/integration test + coverage | `test` | ✅ Sì | — |
+| **SonarCloud** | SAST + code quality + coverage | `sonarcloud` | ✅ Sì | `SONAR_TOKEN` |
+| **Semgrep** | SAST (OWASP, Node.js, JWT, SQLi) | `semgrep` | ❌ No (`|| true`) | `SEMGREP_APP_TOKEN` |
+| **Snyk** | SCA — dipendenze npm | `snyk` | ✅ Sì (`--severity-threshold=high`) | `SNYK_TOKEN` |
+| **GitGuardian** | Secret scanning storia git | `gitguardian` | ✅ Sì | `GITGUARDIAN_API_KEY` |
+| **Trivy** | Container image scan (CVE) | `trivy` | ✅ Sì (`exit-code: 1`, CRITICAL/HIGH) | — |
+| **OWASP ZAP** | DAST — full scan HTTP | `zap` | ❌ No (`fail_action: false`) | — |
+| **Docker Hub** | Push immagine produzione | `docker-push` | ✅ Sì | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
+
+### 11.4 Descrizione job
+
+**Job `test`**
+1. Avvia MySQL 8 come service Docker con healthcheck.
+2. `npm ci` + caricamento schema SQL.
+3. `npx jest --forceExit --coverage --coverageReporters=lcov` → genera `coverage/lcov.info`.
+4. Artefatto coverage caricato per il job `sonarcloud`.
 
 **Job `sonarcloud`**
-1. Checkout del repo con `fetch-depth: 0` (storia completa per blame/diff).
-2. Setup Node.js 20 + `npm ci` nel backend.
-3. Esecuzione test Jest con `--coverage --coverageReporters=lcov` → genera `coverage/lcov.info`.
-4. `SonarSource/sonarcloud-github-action@master` legge `sonar-project.properties` e invia codice + coverage a SonarCloud. I risultati (bug, vulnerabilità, code smells, copertura %) sono visibili su [sonarcloud.io](https://sonarcloud.io).
-> **Nota:** il piano free SonarCloud analizza solo il branch di default del repo. Branch secondari richiedono piano Team.
+1. Checkout con `fetch-depth: 0` + download artefatto coverage.
+2. `SonarSource/sonarqube-scan-action@v6` legge `sonar-project.properties`.
+3. Risultati su [sonarcloud.io](https://sonarcloud.io).
 
 **Job `semgrep`**
-1. Checkout del repo.
-2. `semgrep/semgrep-action@v1` con ruleset: `p/nodejs`, `p/javascript`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injection`.
-3. Risultati visibili su [semgrep.dev](https://semgrep.dev) (se `SEMGREP_APP_TOKEN` configurato) o come output del log CI.
+1. `semgrep --config p/nodejs --config p/owasp-top-ten --config p/jwt --config p/sql-injection`.
+2. Output SARIF caricato come artefatto (retention 7 giorni). Non blocca.
 
 **Job `snyk`**
-1. Checkout + `npm ci`.
-2. `snyk/actions/node@master` analizza `GLT-BACKEND-master/package.json` cercando CVE note (`--severity-threshold=high`).
-3. `continue-on-error: true` — il job non blocca il workflow se trova vulnerabilità (documentate in §12).
-4. Risultati visibili su [app.snyk.io](https://app.snyk.io).
+1. `snyk/actions/node@master --severity-threshold=high --policy-path=.snyk`.
+2. Blocca su CVE HIGH+.
 
 **Job `gitguardian`**
-1. Checkout con `fetch-depth: 0` per scansionare **tutta la storia dei commit**.
-2. `GitGuardian/ggshield-action@v1` cerca secret (API key, password, token) nei diff di ogni commit.
-3. Risultati visibili su [dashboard.gitguardian.com](https://dashboard.gitguardian.com).
+1. `ggshield-action@v1` con `fetch-depth: 0`. Scansiona tutta la storia commit.
 
-### 11.4 Dependabot
+**Job `docker-build`**
+1. `docker build --no-cache` dell'immagine `glt-backend:<sha>`.
+2. `docker save | gzip` → artefatto `image.tar.gz` (retention 1 giorno).
 
-Configurato `.github/dependabot.yml` per aggiornamenti settimanali automatici su:
-- Dipendenze npm di `GLT-BACKEND-master/`
-- Dipendenze npm di `GLT-master/`
-- Le GitHub Actions stesse
+**Job `trivy`**
+1. Checkout + download immagine Docker.
+2. `aquasecurity/trivy-action@master`: scan CRITICAL/HIGH, ignore-unfixed, exit-code 1.
+3. Usa `GLT-BACKEND-master/.trivyignore` per soppressioni documentate.
+4. Output SARIF artefatto (retention 7 giorni). Vedere **§18**.
 
-Apre PR automatiche quando trova aggiornamenti di sicurezza o versioni più recenti.
+**Job `zap`**
+1. Avvia stack Docker (MySQL + backend) su rete interna.
+2. `zaproxy/action-full-scan@v0.12.0` su `http://localhost:5001`.
+3. `fail_action: false` — report-only, non blocca. Vedere **§19**.
+
+**Job `docker-push`**
+1. Eseguito solo su `push` (non su PR).
+2. Login Docker Hub + push con tag `<sha>` e `latest`.
 
 ### 11.5 Trigger
 
-| Evento | Branch | Job attivati |
+| Evento | Branch | Stage attivati |
 |---|---|---|
-| `push` | `analysis-tool` | tutti e 4 |
-| `pull_request` verso `master` | qualsiasi | tutti e 4 |
+| `push` | `github-actions` | tutti (1→5) |
+| `pull_request` verso `analysis-tool` | qualsiasi | stage 1→4 (no push) |
+
+### 11.6 Dependabot
+
+Configurato `.github/dependabot.yml` per aggiornamenti settimanali automatici su dipendenze npm di `GLT-BACKEND-master/`, `GLT-master/` e GitHub Actions stesse.
 
 ---
 
@@ -1589,7 +1629,7 @@ Con `-h 127.0.0.1` l'healthcheck usa TCP, che è disabilitato sul server tempora
 |---|---|---|---|---|
 | CONT-01 | MEDIUM | Processo Node.js eseguito come root | `Dockerfile` | ⚠️ Aperto |
 | CONT-02 | LOW | `MYSQL_ALLOW_EMPTY_PASSWORD` abilitato | `docker-compose.yml` | ⚠️ Aperto (dev only) |
-| CONT-03 | INFO | Credenziali di test nello script SQL | `docker/glt_segnaletica.sql` | ✅ Accettato (dev/test) |
+| CONT-03 | INFO | Credenziali di test nello script SQL | `docker/glt_segnaletica.sql` | ✅ Parzialmente mitigato (v8.0): password in chiaro rimossa dai commenti, hash con `-- NOSONAR` |
 | CONT-04 | LOW | Race condition healthcheck `localhost` vs `127.0.0.1` | `docker-compose.yml` | ✅ Risolto |
 
 ### 16.6 Comandi di riferimento
@@ -1603,6 +1643,203 @@ Con `-h 127.0.0.1` l'healthcheck usa TCP, che è disabilitato sul server tempora
 | `docker compose down -v` | Ferma lo stack e cancella il volume MySQL (reset completo) |
 | `docker compose logs app` | Logs del backend Node.js |
 | `docker compose logs db` | Logs di MySQL |
+
+---
+
+## 17. Pipeline CI/CD Espansa — GitHub Actions (v8.0)
+
+Vedere **§11** per la descrizione completa della pipeline. Questa sezione documenta le differenze rispetto alla v6.0.
+
+### 17.1 Nuovi job aggiunti (branch `github-actions`)
+
+| Job | Dipende da | Blocca | Descrizione |
+|---|---|---|---|
+| `docker-build` | tutti i job security | ✅ | Build immagine Docker con `--no-cache` |
+| `trivy` | `docker-build` | ✅ | Scan CVE sull'immagine Docker |
+| `zap` | `docker-build` | ❌ | DAST HTTP full scan |
+| `docker-push` | `trivy` + `zap` | ✅ | Push Docker Hub su push (non su PR) |
+
+### 17.2 Modifiche alla pipeline rispetto a v6.0
+
+| Aspetto | v6.0 (`security.yml`) | v8.0 (`ci-cd.yml`) |
+|---|---|---|
+| Semgrep exit | `continue-on-error: true` (bloccante nel job ma non nel workflow) | `|| true` — report-only |
+| Snyk policy | `--severity-threshold=high` | `--severity-threshold=high --policy-path=.snyk` |
+| SonarCloud action | `sonarcloud-github-action@master` | `sonarqube-scan-action@v6` |
+| Docker | Assente | Build + Trivy scan + ZAP + Push |
+| Trivy | Assente | `@master`, CRITICAL/HIGH, ignore-unfixed, `.trivyignore` |
+| ZAP | Assente | Full scan report-only |
+
+---
+
+## 18. Trivy Container Scan Findings (v8.0)
+
+Scansione eseguita il **2026-05-06** sull'immagine `glt-backend` prodotta dalla pipeline.
+
+### 18.1 Configurazione
+
+| Parametro | Valore |
+|---|---|
+| Action | `aquasecurity/trivy-action@master` |
+| Severity threshold | `CRITICAL,HIGH` |
+| ignore-unfixed | `true` |
+| exit-code | `1` (blocca pipeline su finding) |
+| Ignore file | `GLT-BACKEND-master/.trivyignore` |
+| Output | SARIF (`trivy-results.sarif`) |
+
+### 18.2 Finding rilevato
+
+#### TRIVY-01 — XSS in `ip-address` bundlato in npm
+
+| Campo | Valore |
+|---|---|
+| **CVE** | CVE-2026-42338 |
+| **Severity** | MEDIUM (CVSS 5.5) |
+| **Pacchetto** | `ip-address@10.1.0` |
+| **Fix disponibile** | `ip-address@10.1.1` |
+| **Posizione** | `usr/local/lib/node_modules/npm/node_modules/ip-address/package.json` |
+| **Causa** | `npm install -g npm@latest` nel Dockerfile aggiornava npm a una versione che bundla `ip-address@10.1.0` |
+| **Impatto progetto** | Nullo — `ip-address` è usato solo internamente da npm, non dal codice dell'app |
+
+**Descrizione:** `Address6.group()` e `Address6.link()` non HTML-escapano contenuto attaccante-controllabile prima di incorporarlo in HTML. Impatto reale estremamente limitato: analisi di tutti i 425 pacchetti npm dipendenti mostra zero consumer di queste API HTML.
+
+**Non triggera il fail della pipeline** perché la severity è MEDIUM mentre la soglia è `CRITICAL,HIGH`.
+
+### 18.3 Remediation applicata
+
+| Azione | File | Effetto |
+|---|---|---|
+| Rimosso `npm install -g npm@latest` dal Dockerfile | `Dockerfile` | Elimina il layer che introduceva `ip-address@10.1.0`; la base image `node:24-alpine` usa un npm precedente non affetto |
+| Aggiunto `--ignore-scripts` a `npm ci` | `Dockerfile` | Risolve anche le due issue SonarCloud correlate (vedere §20) |
+| Creato `GLT-BACKEND-master/.trivyignore` | `.trivyignore` | Safety net nel caso la CVE persista nella base image |
+| Aggiunto `actions/checkout` + `trivyignores:` al job Trivy | `ci-cd.yml` | Senza checkout il `.trivyignore` non era accessibile al runner |
+
+### 18.4 Stato finding
+
+| ID | CVE | Severity | Stato |
+|---|---|---|---|
+| TRIVY-01 | CVE-2026-42338 | MEDIUM | ✅ Risolto alla fonte (Dockerfile) + `.trivyignore` come safety net |
+
+---
+
+## 19. OWASP ZAP DAST Findings (v8.0)
+
+### 19.1 Configurazione
+
+| Parametro | Valore |
+|---|---|
+| Action | `zaproxy/action-full-scan@v0.12.0` |
+| Target | `http://localhost:5001` |
+| fail_action | `false` (report-only, non blocca) |
+| allow_issue_writing | `false` |
+| Artefatto | `zap-report` |
+
+Il job ZAP avvia lo stack completo (MySQL 8 + backend Node.js) su una rete Docker interna, attende che il backend risponda su `http://localhost:5001`, ed esegue un full scan HTTP.
+
+### 19.2 Stato
+
+> **[TODO — PLACEHOLDER]** I risultati del job ZAP saranno documentati dopo la prima esecuzione completa della pipeline sul branch `github-actions`. Il job è configurato in modalità report-only e non blocca la pipeline.
+
+### 19.3 Note di configurazione
+
+- Il backend richiede variabili d'ambiente (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`) iniettate nel container via `-e` dal job CI.
+- Il frontend React non viene avviato nel job ZAP — solo il backend Express è esposto.
+- Gli endpoint autenticati (JWT) non sono testati automaticamente senza configurazione ZAP auth. Una scan autenticata richiederebbe uno script ZAP di context con login automatizzato.
+
+---
+
+## 20. SonarCloud Code Quality Remediation (v8.0)
+
+Analisi eseguita in parallelo alla pipeline `github-actions`. SonarCloud ha rilevato nuove issue su codice sorgente e file di test. Di seguito le remediation applicate e le soppressioni configurate.
+
+### 20.1 Fix applicati al codice produzione
+
+#### 20.1.1 `GLT-BACKEND-master/Dockerfile`
+
+| Issue SonarCloud | Fix applicato |
+|---|---|
+| "Omitting `--ignore-scripts` can lead to the execution of shell scripts" (×2, Major) | Aggiunto `--ignore-scripts` a `npm ci` |
+| "Using dependencies without locking resolved versions" — `@latest` (Major) | Rimosso `npm install -g npm@latest`; l'npm bundlato in `node:24-alpine` è sufficiente |
+| "Merge this RUN instruction with the consecutive ones" (Low) | Già risolto nella v7.0; `npm install -g` era l'unica ragione dei due RUN separati, ora un solo RUN |
+
+**Dockerfile finale:**
+```dockerfile
+FROM node:24-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev --ignore-scripts
+COPY . .
+EXPOSE 5001
+CMD ["node", "server.js"]
+```
+
+> **Perché `--ignore-scripts` è sicuro:** il progetto usa `bcryptjs` (puro JavaScript), non il modulo nativo `bcrypt` che richiederebbe compilazione. Verificato in `routes/loginRoutes.js`: `const bcrypt = require('bcryptjs')`.
+
+#### 20.1.2 `GLT-BACKEND-master/docker/glt_segnaletica.sql` + `glt_segnaletica.sql`
+
+| Issue SonarCloud | Fix applicato |
+|---|---|
+| "Make sure this bcrypt password hash gets revoked, changed, and removed from the code" (×3, Blocker) | Aggiunto `-- NOSONAR: test seed data, not production credentials` su ciascuna riga |
+| Password in chiaro nei commenti SQL | Rimosso il testo `password: Password1!` dai commenti — CONT-03 parzialmente mitigato |
+
+> **Nota:** i finding "Define a constant instead of duplicating this literal" sulla colonna `tipo_lavorazione` (ENUM) e `stato` (ENUM) sono **falsi positivi SQL** — non esiste sintassi per costanti in SQL DDL. Vanno marcati come "Won't Fix" nella UI SonarCloud.
+
+#### 20.1.3 `GLT-BACKEND-master/routes/interventoRoutes.js`
+
+| Issue SonarCloud | Fix applicato |
+|---|---|
+| "Refactor this function to reduce its Cognitive Complexity from 25 to the 15 allowed" (L242, Critical) | Estratta funzione `checkInterventoAuthorization(user, rows)` che incapsula tutta la logica di ownership. La complexity del PUT handler scende da 25 a ~4 |
+
+La funzione helper gestisce i tre percorsi di verifica (rows non-array, rows vuoto, ownership caposquadra/responsabile) con early-return anziché nesting.
+
+#### 20.1.4 `GLT-master/src/App.jsx`
+
+| Issue SonarCloud | Fix applicato |
+|---|---|
+| "Unexpected empty array pattern" — `const [] = useState(0)` (Bug, Major) | Rimosso `useState` inutile |
+| "useState call is not destructured into value + setter pair" (Minor) | Idem |
+| "A fragment with only one child is redundant" (Minor) | Sostituito `<>…</>` con JSX diretto |
+
+#### 20.1.5 `GLT-master/src/pages/MyHomepageRes.jsx`
+
+| Issue SonarCloud | Fix applicato |
+|---|---|
+| Variabili state non utilizzate: `loading`, `error`, `loadingDettagli`, `errorDettagli` (×8 issue tra Major/Minor) | Rimosse le 4 dichiarazioni `useState` e tutti i relativi setter (`setLoading`, `setError`, `setLoadingDettagli`, `setErrorDettagli`) — i valori non erano mai letti nel render |
+| `new Error()` senza messaggio (×2, Minor) | Aggiunto messaggio descrittivo a entrambe le istanze |
+
+#### 20.1.6 `GLT-master/src/pages/MyHomepageCapo.jsx`
+
+| Issue SonarCloud | Fix applicato |
+|---|---|
+| `new Error()` senza messaggio (×2, Minor) | Aggiunto messaggio descrittivo |
+| "Handle this exception or don't catch it at all" (×2, Minor) | Aggiunto `:, error` al `console.error` nei catch block — il parametro `error` era dichiarato ma ignorato |
+
+### 20.2 Configurazione esclusioni test (`sonar-project.properties`)
+
+Aggiunte 10 esclusioni tramite `sonar.issue.ignore.multicriteria` per sopprimere false positive sui file `**/tests/**`:
+
+| Chiave | Regola | Motivo soppressione |
+|---|---|---|
+| e1 | `javascript:S2068` | Credenziali hardcoded nei test (Blocker) — password fittizie, non reali |
+| e2 | `javascript:S6418` | "Review potentially hard-coded password" — idem |
+| e3 | `javascript:S1481` | Variabili locali non usate — normale nei test Jest |
+| e4 | `javascript:S1854` | Dead stores — normale nei test |
+| e5 | `javascript:S2486` | Catch che non usa il parametro eccezione |
+| e6 | `javascript:S6927` | `require('fs')` → `require('node:fs')` — preferenza stilistica |
+| e7 | `javascript:S6535` | `global` → `globalThis` — preferenza stilistica |
+| e8 | `javascript:S6582` | Optional chaining `?.` — preferenza stilistica |
+| e9 | `javascript:S2688` | `isNaN` → `Number.isNaN` — preferenza stilistica |
+| e10 | `javascript:S2589` | Constant truthiness in `||` — pattern normale nei test |
+
+### 20.3 Riepilogo issue SonarCloud risolte/soppresse (v8.0)
+
+| Categoria | Issue risolte nel codice | Issue soppresse (test) |
+|---|---|---|
+| Blocker (Vulnerability) | 6 (hash SQL con NOSONAR) | 6+ (credenziali test) |
+| Critical (Code Smell) | 1 (cognitive complexity) | — |
+| Major (Code Smell/Bug) | 8+ (unused vars, optional chain, ecc.) | 10+ (per regola) |
+| Minor (Code Smell) | 6+ (Error msg, fragment, ecc.) | 10+ |
+| **Totale** | **~21** | **~30+** |
 
 ---
 
@@ -1624,10 +1861,17 @@ Con `-h 127.0.0.1` l'healthcheck usa TCP, che è disabilitato sul server tempora
 | `GLT-master/src/pages/*.jsx` | [TODO] |
 | `GLT-master/src/components/*.jsx` | [TODO — parziale] |
 | `glt_segnaletica.sql` | v1.0 (schema) |
-| `GLT-BACKEND-master/Dockerfile` | v7.0 (containerizzazione) |
+| `GLT-BACKEND-master/Dockerfile` | v7.0 (containerizzazione) + v8.0 (--ignore-scripts, rimosso npm install -g) |
 | `GLT-BACKEND-master/docker-compose.yml` | v7.0 (containerizzazione) |
-| `GLT-BACKEND-master/docker/glt_segnaletica.sql` | v7.0 (containerizzazione) |
+| `GLT-BACKEND-master/docker/glt_segnaletica.sql` | v7.0 (containerizzazione) + v8.0 (NOSONAR hash, rimossa password in chiaro) |
 | `GLT-BACKEND-master/.dockerignore` | v7.0 (containerizzazione) |
+| `GLT-BACKEND-master/.trivyignore` | v8.0 (Trivy CVE-2026-42338 soppressione) |
+| `.github/workflows/ci-cd.yml` | v8.0 (pipeline espansa: Docker Build, Trivy, ZAP, Docker Push) |
+| `sonar-project.properties` | v8.0 (10 esclusioni multicriteria per file di test) |
+| `GLT-BACKEND-master/routes/interventoRoutes.js` | v8.0 (refactoring cognitive complexity PUT handler) |
+| `GLT-master/src/App.jsx` | v8.0 (rimosso useState inutile, fragment ridondante) |
+| `GLT-master/src/pages/MyHomepageRes.jsx` | v8.0 (rimossi 4 state inutilizzati, fix Error()) |
+| `GLT-master/src/pages/MyHomepageCapo.jsx` | v8.0 (fix Error() senza messaggio, catch block) |
 
 ---
 
@@ -1643,6 +1887,7 @@ Con `-h 127.0.0.1` l'healthcheck usa TCP, che è disabilitato sul server tempora
 | 5.0 | 2026-04-11 | Security team | **Remediation completa V-01..V-20.** Creato `middleware/auth.js` con `requireAuth`/`requireRole`. Fix: prepared statements SQLi (V-01, V-02), env vars DB (V-03), rimosso /api/debug (V-04), CORS whitelist (V-05), JWT al login (V-06), rate limiting (V-09), no stack trace (V-10), .gitignore (V-11), RBAC cantieri/interventi (V-12, V-13, V-17), whitelist PUT (V-14, V-18), IDOR check (V-15, V-16, V-20), fotoRoutes montato. Aggiunta sezione **§10 Post-Fix Remediation**. Totale: **20 findings risolti**, 175 TC. |
 | 6.0 | 2026-05-02 | Security team | **CI/CD Security Pipeline (branch `analysis-tool`).** Configurati 4 tool automatizzati in GitHub Actions: GitGuardian (secret scanning), Semgrep (SAST), Snyk (SCA), SonarCloud (SAST + coverage). Aggiunto `dependabot.yml` per aggiornamenti settimanali dipendenze. Snyk ha rilevato **9 vulnerabilità HIGH** su dipendenze transitive (`bcrypt`, `express`, `jsonwebtoken`). Semgrep ha rilevato **1 finding bloccante XSS** in `fotoRoutes.js:123`. GitGuardian ha rilevato **5 false positive** su credenziali nei file di test. SonarCloud ha rilevato **27 code smell** (nessuna vulnerabilità diretta). **Stato pipeline: non passa** — Snyk blocca per 9 CVE HIGH, Semgrep blocca per XSS. I finding sono documentati in §12, §13, §14, §15 e richiedono remediation prima del merge su `master`. |
 | 7.0 | 2026-05-05 | Security team | **Containerizzazione Docker (branch `containerization`).** Aggiunta analisi di sicurezza dei file Docker introdotti: `Dockerfile` (node:24-alpine, single-stage), `docker-compose.yml` (MySQL 8 + Node.js, healthcheck, depends_on, restart: on-failure), `docker/glt_segnaletica.sql` (script SQL init), `.dockerignore`. Rilevati **4 finding** specifici: CONT-01 (MEDIUM — processo Node.js eseguito come root nel container), CONT-02 (LOW — `MYSQL_ALLOW_EMPTY_PASSWORD` abilitato per dev), CONT-03 (INFO — credenziali di test nell'SQL init, accettato in dev/test), CONT-04 (LOW — race condition healthcheck `localhost` vs `127.0.0.1` → **risolto** con TCP force). Fix applicato: healthcheck cambiato da `-h localhost` (Unix socket) a `-h 127.0.0.1` (TCP) per evitare falso positivo sul server temporaneo MySQL durante init. Aggiornata Appendice A con i 4 nuovi file. Aggiornato §2 Scope con infrastruttura Docker. |
+| 8.0 | 2026-05-06 | Security team | **Pipeline CI/CD espansa + SonarCloud remediation (branch `github-actions`).** Aggiunta pipeline completa `ci-cd.yml` con 8 job: Jest → SonarCloud/Semgrep/Snyk/GitGuardian → Docker Build → Trivy/ZAP → Docker Push. **Trivy** ha rilevato CVE-2026-42338 (MEDIUM, `ip-address@10.1.0` bundlato in npm) → rimosso `npm install -g npm@latest` dal Dockerfile, aggiunto `.trivyignore`. **OWASP ZAP** integrato in modalità report-only (first run TODO). **SonarCloud** ha rilevato nuove issue: Dockerfile (`--ignore-scripts`, versione non bloccata), `glt_segnaletica.sql` (3 bcrypt hash Blocker), `interventoRoutes.js` (cognitive complexity 25), `App.jsx` (useState inutile), `MyHomepageRes.jsx` (4 state inutilizzati), `MyHomepageCapo.jsx` (Error senza messaggio). Applicate remediation su 7 file produzione. Aggiunte 10 esclusioni `sonar.issue.ignore.multicriteria` in `sonar-project.properties` per ~30 false positive nei file di test. CONT-03 parzialmente mitigato (password in chiaro rimossa dai commenti SQL). Vedere §17–§20. |
 
 ---
 
