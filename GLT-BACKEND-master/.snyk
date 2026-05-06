@@ -1,0 +1,27 @@
+# Snyk policy file — vulnerabilità senza fix diretto disponibile
+version: v1.25.0
+
+ignore:
+  SNYK-JS-JWS-14188253:
+    - jsonwebtoken > jws:
+        reason: >
+          jws@3.2.2 è una dipendenza transitiva di jsonwebtoken@9.0.2.
+          Non esiste un upgrade diretto di jsonwebtoken che risolva questo CVE.
+          Mitigato da: validazione algoritmo JWT nel middleware auth.js (HS256 forzato).
+        expires: '2026-12-31T00:00:00.000Z'
+
+  SNYK-JS-QS-14724253:
+    - express > body-parser > qs:
+        reason: >
+          qs@6.13.0 è una dipendenza transitiva di express@4.22.0 via body-parser.
+          Non esiste una versione di express che risolva questo CVE al momento.
+          Mitigato da: express-rate-limit e validazione input applicativa.
+        expires: '2026-12-31T00:00:00.000Z'
+
+  SNYK-JS-QS-15268416:
+    - express > body-parser > qs:
+        reason: >
+          qs@6.13.0 è una dipendenza transitiva di express@4.22.0 via body-parser.
+          Non esiste una versione di express che risolva questo CVE al momento.
+          Mitigato da: express-rate-limit e validazione input applicativa.
+        expires: '2026-12-31T00:00:00.000Z'

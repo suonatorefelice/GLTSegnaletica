@@ -1,0 +1,5 @@
+# CVE-2026-42338: XSS in ip-address (bundled inside npm's own node_modules)
+# Severity: MEDIUM — non raggiungibile dal codice del progetto.
+# ip-address è usato solo internamente da npm, non esposto a input utente.
+# Rimuovere questa entry quando node:24-alpine includerà npm con ip-address >= 10.1.1.
+CVE-2026-42338
