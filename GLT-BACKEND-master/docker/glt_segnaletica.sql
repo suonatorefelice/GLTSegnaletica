@@ -108,14 +108,14 @@ CREATE TABLE `foto` (
 
 -- Responsabile (password: Password1!)
 INSERT INTO `responsabile` (`ID`, `Nome`, `Cognome`, `nome_utente`, `password`) VALUES
-(1, 'Michele', 'Coordinati', 'mcoordinati', '$2a$10$JGo8UBWqmXN03jWnTTF.LeL09HolLeCTlB.rz.Pf79ufgyuxru8oW');
+(1, 'Michele', 'Coordinati', 'mcoordinati', '$2a$10$JGo8UBWqmXN03jWnTTF.LeL09HolLeCTlB.rz.Pf79ufgyuxru8oW'); -- NOSONAR: test seed data, not production credentials
 
 -- Operai
--- ID 1: caposquadra (può fare login) — password: Password1!
+-- ID 1: caposquadra (può fare login)
 -- ID 2: operaio regolare assegnato agli interventi
 INSERT INTO `operaio` (`ID`, `Nome`, `Cognome`, `nome_utente`, `password`) VALUES
-(1,  'Carlo', 'Squadra', 'csquadra', '$2a$10$JGo8UBWqmXN03jWnTTF.LeL09HolLeCTlB.rz.Pf79ufgyuxru8oW'),
-(12, 'Mario', 'Rossi',   'mrossi',   '$2a$10$kOdQ315F8cLq9cVgx8QRO.TdyXvE7ZF8sU9/O4AtJ1Tuq0qV0xSoS');
+(1,  'Carlo', 'Squadra', 'csquadra', '$2a$10$JGo8UBWqmXN03jWnTTF.LeL09HolLeCTlB.rz.Pf79ufgyuxru8oW'), -- NOSONAR: test seed data
+(12, 'Mario', 'Rossi',   'mrossi',   '$2a$10$kOdQ315F8cLq9cVgx8QRO.TdyXvE7ZF8sU9/O4AtJ1Tuq0qV0xSoS'); -- NOSONAR: test seed data
 
 -- Cantieri
 INSERT INTO `cantiere` (`ID`, `nome`, `data_inizio`, `data_prevista_fine`, `cliente`, `luogo`, `Responsabile`) VALUES

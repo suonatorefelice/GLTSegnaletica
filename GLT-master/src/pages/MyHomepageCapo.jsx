@@ -37,22 +37,22 @@ function MyHomepageCapo() {
   const fetchCantieri = async () => {
     try {
       const response = await fetch("http://localhost:5001/api/cantieri");
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw new Error('Errore nel recupero dei cantieri');
       const data = await response.json();
       setCantieri(data);
     } catch (error) {
-      console.error("Errore nel recupero dei cantieri");
+      console.error("Errore nel recupero dei cantieri:", error);
     }
   };
 
   const fetchOperai = async () => {
     try {
       const response = await fetch("http://localhost:5001/api/operai");
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw new Error('Errore nel recupero degli operai');
       const data = await response.json();
       setOperai(data);
     } catch (error) {
-      console.error("Errore nel recupero degli operai");
+      console.error("Errore nel recupero degli operai:", error);
     }
   };
 

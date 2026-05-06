@@ -9,15 +9,11 @@ import MessaggioOperazione from "../components/MessaggioOperazione";
 
 function MyHomepageRes() {
   const [cantieri, setCantieri] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   // Stato DettaglioCantiere
   const [selectedCantiere, setSelectedCantiere] = useState(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [dettagliCantiere, setDettagliCantiere] = useState(null);
-  const [loadingDettagli, setLoadingDettagli] = useState(false);
-  const [errorDettagli, setErrorDettagli] = useState("");
   const [showUpdateSuccessMessage, setShowUpdateSuccessMessage] = useState(false);
 
   // Stato DettaglioIntervento
@@ -32,18 +28,15 @@ function MyHomepageRes() {
       if (!response.ok) throw new Error("Errore durante il recupero dei dati dei cantieri.");
       const data = await response.json();
       setCantieri(data);
-      setLoading(false);
     } catch (err) {
       console.error("Errore:", err);
-      setError("Impossibile caricare i dati dei cantieri.");
-      setLoading(false);
     }
   };
 
   const fetchCantieriList = async () => {
     try {
       const response = await fetch(`http://localhost:5001/api/cantieri`);
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw new Error('Errore nel recupero della lista cantieri');
       const data = await response.json();
       setCantieriList(data);
     } catch (err) {
@@ -54,7 +47,7 @@ function MyHomepageRes() {
   const fetchOperaiList = async () => {
     try {
       const response = await fetch(`http://localhost:5001/api/operai`);
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw new Error('Errore nel recupero degli operai');
       const data = await response.json();
       setOperaiList(data);
     } catch (err) {
@@ -78,8 +71,6 @@ function MyHomepageRes() {
   const handleViewDetail = async (cantiere) => {
     setSelectedCantiere(cantiere);
     setIsDetailOpen(true);
-    setLoadingDettagli(true);
-    setErrorDettagli("");
     try {
       const response = await fetch(`http://localhost:5001/api/cantieri/${cantiere.ID}`);
       if (!response.ok) throw new Error("Errore durante il recupero dei dettagli del cantiere.");
@@ -87,9 +78,6 @@ function MyHomepageRes() {
       setDettagliCantiere(data);
     } catch (error) {
       console.error("Errore:", error);
-      setErrorDettagli("Impossibile caricare i dettagli del cantiere.");
-    } finally {
-      setLoadingDettagli(false);
     }
   };
 
