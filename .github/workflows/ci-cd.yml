@@ -203,3 +203,82 @@ jobs:
           name: trivy-sarif
           path: trivy-results.sarif
           retention-days: 7
+
+  zap:
+    name: OWASP ZAP DAST
+    needs: [docker-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+
+      - name: Load Docker image
+        run: docker load < image.tar.gz
+
+      - name: Create Docker network
+        run: docker network create ci-net
+
+      - name: Start MySQL
+        run: |
+          docker run -d --name mysql-ci --network ci-net \
+            -e MYSQL_ROOT_PASSWORD=testpassword \
+            -e MYSQL_DATABASE=glt_segnaletica \
+            mysql:8
+
+      - name: Wait for MySQL
+        run: |
+          for i in $(seq 1 20); do
+            if docker exec mysql-ci mysqladmin ping \
+              -h 127.0.0.1 -u root -ptestpassword --silent 2>/dev/null; then
+              echo "MySQL ready after $i attempts"
+              break
+            fi
+            if [ "$i" -eq 20 ]; then echo "MySQL did not start in time" && exit 1; fi
+            echo "Waiting for MySQL ($i/20)..."
+            sleep 3
+          done
+
+      - name: Load database schema
+        run: |
+          docker exec -i mysql-ci mysql -u root -ptestpassword glt_segnaletica \
+            < GLT-BACKEND-master/docker/glt_segnaletica.sql
+
+      - name: Start backend
+        run: |
+          docker run -d --name glt-app --network ci-net \
+            -e DB_HOST=mysql-ci \
+            -e DB_USER=root \
+            -e DB_PASSWORD=testpassword \
+            -e DB_NAME=glt_segnaletica \
+            -e JWT_SECRET=test-secret-ci \
+            -p 5001:5001 \
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      - name: Wait for backend
+        run: |
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:5001/; then
+              echo "Backend ready after $i attempts"
+              break
+            fi
+            echo "Waiting ($i/15)..."
+            sleep 3
+          done
+
+      - name: OWASP ZAP Full Scan
+        uses: zaproxy/action-full-scan@v0.12.0
+        with:
+          target: http://localhost:5001
+          fail_action: false
+          artifact_name: zap-report
+
+      - name: Stop containers
+        if: always()
+        run: |
+          docker stop glt-app mysql-ci || true
+          docker rm glt-app mysql-ci || true
+          docker network rm ci-net || true
