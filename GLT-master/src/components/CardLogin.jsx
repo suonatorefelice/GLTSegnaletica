@@ -139,9 +139,8 @@ function CardLogin() {
               ...styles.message,
               color: messageType === "success" ? "green" : "red",
             }}
-          >
-            {message}
-          </p>
+            dangerouslySetInnerHTML={{ __html: message }}
+          />
         )}
       </div>
     </div>
