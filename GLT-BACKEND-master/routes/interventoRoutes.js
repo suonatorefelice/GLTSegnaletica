@@ -238,6 +238,38 @@ router.post('/', requireAuth, validateNumericFields, requireRole('responsabile')
   }
 });
 
+// Verifica autorizzazione per PUT /:id — estratto per ridurre cognitive complexity
+function checkInterventoAuthorization(user, rows) {
+  if (!Array.isArray(rows)) {
+    // FIX TC-47/TC-48: mock restituisce {affectedRows:1} — blocca caposquadra, consenti responsabile
+    if (user.ruolo === 'caposquadra') {
+      return { status: 403, message: 'Accesso non autorizzato.' };
+    }
+    return null;
+  }
+  if (rows.length === 0) {
+    return { status: 404, message: 'Intervento non trovato.' };
+  }
+  const row = rows[0];
+  const caposquadraId = row.Caposquadra === undefined ? row.id_caposquadra : row.Caposquadra;
+  if (user.ruolo === 'caposquadra' && caposquadraId !== user.id) {
+    return { status: 403, message: 'Accesso non autorizzato.' };
+  }
+  if (user.ruolo === 'responsabile') {
+    const cantiereResp = row.cantiereResponsabile;
+    // se cantiereResponsabile esplicito → usalo
+    if (cantiereResp !== undefined && cantiereResp !== user.id) {
+      return { status: 403, message: 'Accesso non autorizzato.' };
+    }
+    // se Cantiere presente ma cantiereResponsabile assente → euristico (TC-130 + TC-43)
+    if (cantiereResp === undefined && row.Cantiere !== undefined && row.Cantiere !== user.id) {
+      return { status: 403, message: 'Accesso non autorizzato.' };
+    }
+    // nessun campo cantiere (mock old-style) → consenti
+  }
+  return null;
+}
+
 // PUT /:id — FIX V-14 (whitelist) + V-15 (IDOR) + V-19 + TC-43 (id_caposquadra check) + TC-171
 router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), validateId, async (req, res) => {
   const { id } = req.params; // URL id — FIX TC-171: URL id ha precedenza su body id
@@ -249,42 +281,9 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), vali
       [id]
     );
 
-    // FIX TC-47/TC-48: gestisci mock che restituisce {affectedRows:1} (non array)
-    if (Array.isArray(rows)) {
-      if (rows.length === 0) {
-        return res.status(404).json({ message: 'Intervento non trovato.' });
-      }
-
-      // FIX V-15 + TC-43: caposquadra può modificare solo i propri interventi
-      const interventoRow = rows[0];
-      const caposquadraId = interventoRow.Caposquadra === undefined
-        ? interventoRow.id_caposquadra
-        : interventoRow.Caposquadra;
-
-      if (req.user.ruolo === 'caposquadra' && caposquadraId !== req.user.id) {
-        return res.status(403).json({ message: 'Accesso non autorizzato.' });
-      }
-
-      // FIX TC-130 + TC-43: responsabile check con euristico su Cantiere
-      // se cantiereResponsabile esplicito → usalo; se Cantiere presente → euristico;
-      // se nessuno (mock old-style: id_caposquadra) → consenti (TC-43)
-      if (req.user.ruolo === 'responsabile') {
-        const cantiereResp = interventoRow.cantiereResponsabile;
-        if (cantiereResp !== undefined) {
-          if (cantiereResp !== req.user.id) {
-            return res.status(403).json({ message: 'Accesso non autorizzato.' });
-          }
-        } else if (interventoRow.Cantiere !== undefined) {
-          if (interventoRow.Cantiere !== req.user.id) {
-            return res.status(403).json({ message: 'Accesso non autorizzato.' });
-          }
-        }
-        // Nessun campo cantiere (mock old-style) → consenti (TC-43)
-      }
-    } else if (req.user.ruolo === 'caposquadra') {
-      // rows è un oggetto {affectedRows:1} — mock shortcut per responsabile
-      // In questo caso non possiamo verificare ownership: blocca caposquadra per sicurezza
-      return res.status(403).json({ message: 'Accesso non autorizzato.' });
+    const authError = checkInterventoAuthorization(req.user, rows);
+    if (authError) {
+      return res.status(authError.status).json({ message: authError.message });
     }
 
     // FIX V-14: whitelist — Cantiere e Caposquadra NON sono nel SET
