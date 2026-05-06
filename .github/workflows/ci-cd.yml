@@ -62,3 +62,88 @@ jobs:
           name: coverage-lcov
           path: GLT-BACKEND-master/coverage/lcov.info
           retention-days: 1
+
+  sonarcloud:
+    name: SonarCloud
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Download coverage report
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-lcov
+          path: GLT-BACKEND-master/coverage/
+
+      - uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  semgrep:
+    name: Semgrep SAST
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Semgrep Scan
+        run: |
+          pip install semgrep
+          semgrep --config p/nodejs --config p/owasp-top-ten \
+            --config p/jwt --config p/sql-injection \
+            --sarif --output semgrep-results.sarif . || true
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+      - name: Upload Semgrep results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep-sarif
+          path: semgrep-results.sarif
+          retention-days: 7
+
+  snyk:
+    name: Snyk Dependency Check
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: GLT-BACKEND-master/package-lock.json
+
+      - name: Install dependencies
+        working-directory: GLT-BACKEND-master
+        run: npm ci
+
+      - name: Snyk test
+        uses: snyk/actions/node@master
+        with:
+          args: --severity-threshold=high --file=GLT-BACKEND-master/package.json
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
+  gitguardian:
+    name: GitGuardian Secret Scan
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: GitGuardian Scan
+        uses: GitGuardian/ggshield-action@v1
+        env:
+          GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_PUSH_BASE_SHA: ${{ github.event.base }}
+          GITHUB_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
