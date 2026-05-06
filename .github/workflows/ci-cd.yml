@@ -276,6 +276,7 @@ jobs:
         with:
           target: http://localhost:5001
           fail_action: false  # report-only: findings in artifact, non bloccano il deploy
+          allow_issue_writing: false
           artifact_name: zap-report
 
       - name: Stop containers
