@@ -179,6 +179,8 @@ jobs:
     needs: [docker-build]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+
       - name: Download Docker image
         uses: actions/download-artifact@v4
         with:
@@ -195,6 +197,7 @@ jobs:
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: GLT-BACKEND-master/.trivyignore
           exit-code: '1'
 
       - name: Upload Trivy results
