@@ -8,3 +8,5 @@ npm-debug.log*
 coverage/
 .DS_Store
 Thumbs.db
+GLT-BACKEND-master/trivy-results.sarif
+GLT-BACKEND-master/trivy-results.sarif
