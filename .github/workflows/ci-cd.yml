@@ -265,6 +265,7 @@ jobs:
               echo "Backend ready after $i attempts"
               break
             fi
+            if [ "$i" -eq 15 ]; then echo "Backend did not start in time" && exit 1; fi
             echo "Waiting ($i/15)..."
             sleep 3
           done
