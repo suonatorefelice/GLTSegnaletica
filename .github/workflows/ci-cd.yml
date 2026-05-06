@@ -1,0 +1,64 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [github-actions]
+  pull_request:
+    branches: [analysis-tool]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  IMAGE_NAME: glt-backend
+
+jobs:
+  test:
+    name: Jest Tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: testpassword
+          MYSQL_DATABASE: glt_segnaletica
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -ptestpassword --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: GLT-BACKEND-master/package-lock.json
+
+      - name: Install dependencies
+        working-directory: GLT-BACKEND-master
+        run: npm ci
+
+      - name: Load database schema
+        run: |
+          mysql -h 127.0.0.1 -u root -ptestpassword glt_segnaletica \
+            < GLT-BACKEND-master/docker/glt_segnaletica.sql
+
+      - name: Run tests with coverage
+        working-directory: GLT-BACKEND-master
+        run: npx jest --testPathPattern=tests/ --forceExit --coverage --coverageReporters=lcov
+        env:
+          CI: true
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: testpassword
+          DB_NAME: glt_segnaletica
+          JWT_SECRET: test-secret-ci
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: GLT-BACKEND-master/coverage/lcov.info
+          retention-days: 1
