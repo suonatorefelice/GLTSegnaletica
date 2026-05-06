@@ -1,5 +1,5 @@
 # Security Report — GLT Segnaletica
-**Versione:** 9.0 — FINALE
+**Versione:** 9.1
 **Data:** 2026-05-06
 **Classificazione:** RISERVATO — USO INTERNO
 **Autore:** [TODO: inserire nome analista]
@@ -16,6 +16,8 @@
 > **v8.0 (branch `github-actions`):** pipeline CI/CD espansa con Docker Build, Trivy container scan e OWASP ZAP DAST. Trivy ha rilevato 1 CVE MEDIUM (CVE-2026-42338) in `ip-address@10.1.0` bundlato in npm → rimosso `npm install -g npm@latest` dal Dockerfile. SonarCloud ha rilevato nuove issue su codice sorgente → applicate remediation su 7 file (Dockerfile, SQL, routes, React). Aggiunte esclusioni `sonar.issue.ignore.multicriteria` per 10 regole sui file di test. Vedere **§17 — Pipeline v8.0**, **§18 — Trivy**, **§19 — ZAP**, **§20 — SonarCloud Remediation v8.0**.
 >
 > **v9.0 — FINALE:** chiusura del progetto. CI/CD completamente operativa su branch `github-actions`: 8 job automatizzati coprono unit test, SAST (SonarCloud + Semgrep), SCA (Snyk), secret scanning (GitGuardian), container build, Trivy scan, DAST (OWASP ZAP) e push Docker Hub. Tutti i TODO di metodologia completati o classificati fuori scope. Aggiornato Executive Summary con stato finale del progetto.
+>
+> **v9.1:** Docker Scout ha rilevato 2 CVE sull'immagine `glt-backend`. CVE-2026-42338 (`ip-address@10.1.0`, MEDIUM 5.3) — già risolto in §18. CVE-2025-60876 (`busybox@1.37.0-r30`, MEDIUM 6.5) — nella base image `node:24-alpine`, accettato come rischio residuo in attesa di aggiornamento upstream. Vedere **§21 — Docker Scout Findings**.
 
 ---
 
@@ -1752,9 +1754,9 @@ Scansione eseguita il **2026-05-06** sull'immagine `glt-backend` prodotta dalla 
 
 ### 18.4 Stato finding
 
-| ID | CVE | Severity | Stato |
-|---|---|---|---|
-| TRIVY-01 | CVE-2026-42338 | MEDIUM | ✅ Risolto alla fonte (Dockerfile) + `.trivyignore` come safety net |
+| ID | CVE | Severity | Tool | Stato |
+|---|---|---|---|---|
+| TRIVY-01 | CVE-2026-42338 | MEDIUM 5.3 | Trivy + Docker Scout | ✅ Risolto alla fonte (Dockerfile) + `.trivyignore` come safety net |
 
 ---
 
