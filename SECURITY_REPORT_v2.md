@@ -1006,7 +1006,7 @@ I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico
 | SONAR-H1 | `Dockerfile` | Security Hotspot (former) | Medium | Omissione di `--ignore-scripts` in `npm ci` può consentire esecuzione di shell script durante l'install | Accettato — `npm ci --omit=dev --ignore-scripts` già presente nel Dockerfile; il flag è già applicato |
 | SONAR-H2 | `package.json` | Major / Security | Medium | Dipendenze senza versione bloccata (`^` semver range) — sensibile alla sicurezza | Accettato — le versioni transitive critiche sono bloccate tramite `npm overrides`; il lock file (`package-lock.json`) garantisce riproducibilità |
 
-### 4.3 Snyk — Software Composition Analysis (SCA)
+### 4.3 Snyk — Software Composition Analysis
 
 Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili** — mappate su **A06:2025 — Vulnerable and Outdated Components**.
 
