@@ -92,8 +92,8 @@ Il modello RBAC è implementato nel middleware `middleware/auth.js` tramite due 
 
 | Ruolo | Permessi Chiave | Descrizione |
 |---|---|---|
-| **Responsabile** | CRUD Completo | Gestione totale cantieri propri e personale ufficio. ID range: 1..9 |
-| **Caposquadra** | Read/Update | Inserimento ore e materiali su cantieri assegnati. ID range: 10..49 |
+| **Responsabile** | CRUD Completo | Gestione totale cantieri propri e personale ufficio. |
+| **Caposquadra** | Read/Update | Inserimento ore e materiali su cantieri assegnati. |
 | **Operaio** | No Access | Nessun accesso alle API (solo operatività fisica sul cantiere) |
 
 **Matrice di permessi dettagliata (stato post-fix):**
