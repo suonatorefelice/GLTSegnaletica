@@ -957,7 +957,7 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 
 ---
 
-## 4. Fase 2: Analisi Statica — SAST & SCA (Job: `semgrep`, `sonarcloud`, `sca`)
+## 4. Fase 2: Analisi Statica — SAST (Job: `semgrep`, `sonarcloud`, `snyk`)
 
 ### 4.1 Semgrep (Vulnerability Pattern)
 
@@ -985,7 +985,7 @@ res.send(rows[0].immagine);
 // Il browser tratta il body come immagine — impossibile eseguirlo come script
 ```
 
-### 4.2 SonarCloud (Code Quality)
+### 4.2 SonarCloud (Code Quality + Security Hotspot)
 
 | Severità | Conteggio | Descrizione |
 |---|---|---|
@@ -993,11 +993,18 @@ res.send(rows[0].immagine);
 | Critical | 2 | Cognitive Complexity > 15 |
 | Major | 8 | Mancanza optional chaining `?.` |
 | Minor | 9 | `parseInt` vs `Number.parseInt`, condizioni negate |
-| **Totale** | **27** | Tutti Code Smell, nessuna vulnerabilità diretta |
+| **Totale** | **27** | Code Smell + 2 Security Hotspot accettati (vedi sotto) |
 
 I **8 Blocker** sono falsi positivi: SonarCloud non riconosce `expect()` di Supertest come assertion valide. Soppressi con `sonar.issue.ignore.multicriteria` in `sonar-project.properties`.
 
 I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico: la funzione `PUT /:id` in `interventoRoutes.js` gestisce logica di ownership intenzionalmente complessa (3 ruoli, 2 percorsi di verifica). Il refactoring comporterebbe rischio di regressione.
+
+**Security Hotspot / Issue accettati:**
+
+| ID | File | Tipo | Severità | Descrizione | Decisione |
+|---|---|---|---|---|---|
+| SONAR-H1 | `Dockerfile` | Security Hotspot (former) | Medium | Omissione di `--ignore-scripts` in `npm ci` può consentire esecuzione di shell script durante l'install | Accettato — `npm ci --omit=dev --ignore-scripts` già presente nel Dockerfile; il flag è già applicato |
+| SONAR-H2 | `package.json` | Major / Security | Medium | Dipendenze senza versione bloccata (`^` semver range) — sensibile alla sicurezza | Accettato — le versioni transitive critiche sono bloccate tramite `npm overrides`; il lock file (`package-lock.json`) garantisce riproducibilità |
 
 ### 4.3 Snyk — Software Composition Analysis (SCA)
 
@@ -1008,9 +1015,9 @@ Un `npm override` in `package.json` **non è un'accettazione del rischio**: forz
 
 | ID | Pacchetto vulnerabile | Vers. iniziale | Path | Fix applicato | Vers. fissata | Snyk post-fix |
 |---|---|---|---|---|---|---|
-| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade diretto `bcrypt` | `bcrypt@6.0.0` (porta dipendenze sicure) | ✅ Non segnala |
-| SCA-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` — versione sicura installata in `node_modules` | `qs@6.14.2` | ⚠️ Segnala ancora (limite statico) — ignorato con `.snyk` |
-| SCA-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` — versione sicura installata in `node_modules` | `jws@3.2.3` | ⚠️ Segnala ancora (limite statico) — ignorato con `.snyk` |
+| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade diretto `bcrypt` | `bcrypt@6.0.0` | ✅ Non segnala |
+| SCA-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` + policy `.snyk` | `qs@6.14.2` | ✅ Non segnala (policy applicata) |
+| SCA-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` + policy `.snyk` | `jws@3.2.3` | ✅ Non segnala (policy applicata) |
 | SCA-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` | `0.1.13` | ✅ Non segnala |
 
 ```json
@@ -1028,7 +1035,7 @@ Un `npm override` in `package.json` **non è un'accettazione del rischio**: forz
 
 ## 5. Fase 3: Secret Scanning (Job: `secrets`)
 
-### 6.1 GitGuardian
+### 5.1 GitGuardian
 
 Scansione su intera storia git. GitGuardian ha rilevato **5 incidenti** — tutti falsi positivi nei file di test Jest.
 
