@@ -167,50 +167,60 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 
 ### 3.1 Dettaglio Test Suite (TC-01..TC-175)
 
-La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento dalla base dati reale. I 175 test case sono organizzati in **15 gruppi (A-O)** con mappatura diretta sulla **OWASP Top 10 2025**.
+La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento dalla base dati reale. I 175 test case sono stati aggiunti in **3 fasi successive** di analisi, ciascuna con un obiettivo diverso.
 
-| Gruppo | TC range | OWASP 2025 | Descrizione |
+**Criteri di raggruppamento:**
+
+I test sono stati suddivisi seguendo due criteri principali: la **fase di sviluppo** in cui sono stati scritti (che riflette l'evoluzione dell'analisi di sicurezza) e il **tipo di verifica** che eseguono.
+
+Nella **prima fase (TC-01..TC-74)** i test hanno uno scopo puramente offensivo: documentano le vulnerabilità identificate durante la revisione del codice e verificano che il sistema le esponga effettivamente. Sono stati scritti prima delle fix — quindi fallivano sul codice originale e passano solo dopo la remediation. All'interno di questa fase i test sono ulteriormente organizzati per tipo di attacco: prima le injection e i problemi di autenticazione (TC-01..TC-17), poi i problemi di accesso e configurazione generali (TC-18..TC-44), poi i test RBAC/IDOR specifici per ruolo (TC-45..TC-53), e infine la copertura dei route minori come foto, badge e dashboard che erano stati ignorati nella prima analisi (TC-54..TC-74).
+
+Nella **seconda fase (TC-75..TC-125)** i test cambiano natura: non cercano vulnerabilità ma verificano che il sistema funzioni correttamente dopo le fix. Comprendono happy path (le operazioni legittime devono riuscire), validazione degli input (i dati malformati devono essere rifiutati con il codice HTTP corretto), edge case e boundary, test di performance e concorrenza, contratti API con il frontend e test di regressione che garantiscono che le fix non abbiano introdotto nuovi problemi.
+
+Nella **terza fase (TC-126..TC-175)** i test approfondiscono attacchi avanzati che richiedevano analisi più specialistica: attacchi specifici al JWT (alg:none, key confusion, kid injection), SQL injection su endpoint secondari, IDOR cross-cantiere, sicurezza dell'upload dei file (path traversal, MIME spoofing, file polyglot), edge case di business logic e data exposure avanzata su badge, debug endpoint e operai.
+
+| TC range | Fase | Tipo di verifica | OWASP 2025 |
 |---|---|---|---|
-| **A** | TC-01..TC-17 | A03 — Injection | SQLi Auth Bypass, UNION extraction, JWT edge cases |
-| **B** | TC-18..TC-44 | A01 — Broken Access Control | Debug endpoint, IDOR interventi, RBAC assente |
-| **C** | TC-45..TC-53 | A01 — Broken Access Control | RBAC/IDOR/Privesc su cantieri e interventi |
-| **D** | TC-54..TC-74 | A01, A04 | Copertura route minori: foto, badge, dashboard, hardening |
-| **E** | TC-75..TC-85 | — | Happy path funzionale (login, CRUD cantieri/interventi) |
-| **F** | TC-86..TC-95 | A03 | Input validation: required fields, date, numeri, XSS chars |
-| **G** | TC-96..TC-105 | A05 | Edge case: empty results, not found, boundary, overflow |
-| **H** | TC-106..TC-110 | — | Performance & concorrenza: N+1, pool, large result set |
-| **I** | TC-111..TC-120 | — | Frontend-Backend integration: contratti API, error handling |
-| **L** | TC-121..TC-125 | — | Regression post-fix: SQLi, RBAC, timing, JWT expiry |
-| **M** | TC-126..TC-135 | A02, A03 | JWT attacks (alg:none, key confusion, kid injection), SQLi avanzato |
-| **N** | TC-136..TC-145 | A01, A04 | Access control granulare, business logic, mass assignment |
-| **O** | TC-146..TC-155 | A04 — Insecure Design | File upload: path traversal, polyglot, MIME spoofing, EXIF |
-| **P** | TC-156..TC-165 | A01, A05 | Edge case business logic, data exposure, token reuse |
-| **Q** | TC-166..TC-175 | A02, A03 | Badge/debug/operai data exposure, wildcard abuse, JWT claims |
+| TC-01..TC-17 | 1 — Security | Injection e autenticazione: SQLi su login e ricerca, JWT edge cases | A03, A01 |
+| TC-18..TC-44 | 1 — Security | Access control generale: debug endpoint, IDOR, CORS, rate limit, mass assignment | A01, A05, A07 |
+| TC-45..TC-53 | 1 — Security | RBAC per ruolo: cantieri, interventi, operaio, privilege escalation | A01 |
+| TC-54..TC-74 | 1 — Security | Route minori: foto, badge, dashboard, app hardening, error handler | A01, A04, A05 |
+| TC-75..TC-85 | 2 — Funzionale | Happy path: login, CRUD cantieri/interventi, dashboard, operai | — |
+| TC-86..TC-95 | 2 — Funzionale | Input validation: campi obbligatori, date, numeri, enum, booleani | A03 |
+| TC-96..TC-105 | 2 — Funzionale | Edge case: risultati vuoti, 404, boundary date, overflow, concorrenza | A05 |
+| TC-106..TC-110 | 2 — Funzionale | Performance: N+1 queries, connection pool, large result set, timeout | — |
+| TC-111..TC-120 | 2 — Funzionale | Integrazione API: contratti JSON, error handling 400/401/403/404 | — |
+| TC-121..TC-125 | 2 — Funzionale | Regressione post-fix: SQLi, RBAC, timing, JWT expiry, logout | — |
+| TC-126..TC-135 | 3 — Avanzata | JWT attacks (alg:none, key confusion, kid injection), SQLi avanzato, CORS | A02, A03 |
+| TC-136..TC-145 | 3 — Avanzata | Access control granulare per ruolo, mass assignment su Responsabile | A01, A04 |
+| TC-146..TC-155 | 3 — Avanzata | File upload: path traversal, double extension, polyglot, MIME spoofing | A04 |
+| TC-156..TC-165 | 3 — Avanzata | Business logic: cascade delete, workflow stato, token reuse, security headers | A01, A05 |
+| TC-166..TC-175 | 3 — Avanzata | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
 
 ### 3.2 Vulnerability Findings (V-01..V-20) — Tabella Riepilogativa
 
-| ID | Severity | OWASP 2025 | CWE | Descrizione | Stato |
-|---|---|---|---|---|---|
-| **V-01** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su login (responsabile) | Risolto |
-| **V-02** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su ricerca cantieri | Risolto |
-| **V-03** | HIGH | A02 — Cryptographic Failures | CWE-798 | Credenziali DB hardcoded nel sorgente | Risolto |
-| **V-04** | HIGH | A05 — Security Misconfiguration | CWE-215 | Debug endpoint esposto (`process.env`) | Risolto |
-| **V-05** | HIGH | A05 — Security Misconfiguration | CWE-942 | CORS wildcard (`Access-Control-Allow-Origin: *`) | Risolto |
-| **V-06** | HIGH | A01 — Broken Access Control | CWE-306 | Assenza totale di autenticazione JWT | Risolto |
-| **V-07** | MEDIUM | A03 — Injection | CWE-79 | XSS Reflected via `dangerouslySetInnerHTML` (React) | Risolto |
-| **V-08** | MEDIUM | A02 — Cryptographic Failures | CWE-522 | Dati sensibili (ruolo, id) in `localStorage` | Accettato* |
-| **V-09** | MEDIUM | A07 — Identification & Auth Failures | CWE-307 | Assenza rate limiting — brute force possibile | Risolto |
-| **V-10** | LOW | A05 — Security Misconfiguration | CWE-209 | Stack trace esposto nella risposta HTTP | Risolto |
-| **V-11** | INFO | A05 — Security Misconfiguration | CWE-538 | `.gitignore` insufficiente (`.env` non escluso) | Risolto |
-| **V-12** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su cantieri (Caposquadra crea cantieri) | Risolto |
-| **V-13** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su creazione interventi | Risolto |
-| **V-14** | HIGH | A04 — Insecure Design | CWE-915 | Mass assignment: `Caposquadra`/`Cantiere` modificabili | Risolto |
-| **V-15** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: caposquadra accede a interventi altrui | Risolto |
-| **V-16** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: responsabile accede a cantieri altrui | Risolto |
-| **V-17** | HIGH | A01 — Broken Access Control | CWE-285 | Operaio accede a endpoint protetti | Risolto |
-| **V-18** | HIGH | A04 — Insecure Design | CWE-269 | Privilege escalation via mass assignment su `Responsabile` | Risolto |
-| **V-19** | CRITICAL | A01 — Broken Access Control | CWE-306 | Missing authentication globale su tutti gli endpoint | Risolto |
-| **V-20** | HIGH | A02 — Cryptographic Failures | CWE-200 | `SELECT *` espone `password_hash` + IDOR su badge/operai/dashboard | Risolto |
+| ID | Severity | OWASP 2025 | CWE | Descrizione | Stato | Test Case |
+|---|---|---|---|---|---|---|
+| **V-01** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su login (responsabile) | Risolto | TC-01, TC-02, TC-14, TC-121 |
+| **V-02** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su ricerca cantieri | Risolto | TC-03, TC-17, TC-104, TC-126, TC-172 |
+| **V-03** | HIGH | A02 — Cryptographic Failures | CWE-798 | Credenziali DB hardcoded nel sorgente | Risolto | TC-32, TC-44 |
+| **V-04** | HIGH | A05 — Security Misconfiguration | CWE-215 | Debug endpoint esposto (`process.env`) | Risolto | TC-07, TC-18, TC-168 |
+| **V-05** | HIGH | A05 — Security Misconfiguration | CWE-942 | CORS wildcard (`Access-Control-Allow-Origin: *`) | Risolto | TC-08, TC-73, TC-134 |
+| **V-06** | HIGH | A01 — Broken Access Control | CWE-306 | Assenza totale di autenticazione JWT | Risolto | TC-05, TC-52, TC-75, TC-76, TC-115, TC-124 |
+| **V-07** | MEDIUM | A03 — Injection | CWE-79 | XSS Reflected via `dangerouslySetInnerHTML` (React) | Risolto | TC-09, TC-90 |
+| **V-08** | MEDIUM | A02 — Cryptographic Failures | CWE-522 | Dati sensibili (ruolo, id) in `localStorage` | Accettato* | — |
+| **V-09** | MEDIUM | A07 — Identification & Auth Failures | CWE-307 | Assenza rate limiting — brute force possibile | Risolto | TC-10, TC-25, TC-141 |
+| **V-10** | LOW | A05 — Security Misconfiguration | CWE-209 | Stack trace esposto nella risposta HTTP | Risolto | TC-04, TC-12, TC-30 |
+| **V-11** | INFO | A05 — Security Misconfiguration | CWE-538 | `.gitignore` insufficiente (`.env` non escluso) | Risolto | — |
+| **V-12** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su cantieri (Caposquadra crea cantieri) | Risolto | TC-45, TC-136 |
+| **V-13** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su creazione interventi | Risolto | TC-46, TC-138 |
+| **V-14** | HIGH | A04 — Insecure Design | CWE-915 | Mass assignment: `Caposquadra`/`Cantiere` modificabili | Risolto | TC-47, TC-144, TC-171 |
+| **V-15** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: caposquadra accede a interventi altrui | Risolto | TC-48, TC-130 |
+| **V-16** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: responsabile accede a cantieri altrui | Risolto | TC-49, TC-131, TC-145 |
+| **V-17** | HIGH | A01 — Broken Access Control | CWE-285 | Operaio accede a endpoint protetti | Risolto | TC-50, TC-137 |
+| **V-18** | HIGH | A04 — Insecure Design | CWE-269 | Privilege escalation via mass assignment su `Responsabile` | Risolto | TC-51, TC-143 |
+| **V-19** | CRITICAL | A01 — Broken Access Control | CWE-306 | Missing authentication globale su tutti gli endpoint | Risolto | TC-05, TC-20, TC-33, TC-52, TC-115 |
+| **V-20** | HIGH | A02 — Cryptographic Failures | CWE-200 | `SELECT *` espone `password_hash` + IDOR su badge/operai/dashboard | Risolto | TC-21, TC-37, TC-53, TC-63, TC-67, TC-69, TC-166, TC-167, TC-169 |
 
 *V-08 accettato come rischio residuo — vedere §9.2 per la spiegazione dettagliata.
 
@@ -248,8 +258,6 @@ const [respRows] = await db.promise().query(
 
 **Perché era pericoloso:** un attaccante senza credenziali valide poteva accedere come qualsiasi utente semplicemente manipolando il campo `username` nel form di login. Variante UNION: con `' UNION SELECT 1,2,3,4,5 FROM responsabile--` era possibile estrarre l'intera tabella utenti incluse le password hashate.
 
-**TC di verifica:** TC-01, TC-02, TC-14, TC-121.
-
 ---
 
 #### V-02 — SQL Injection Ricerca Cantieri `CRITICAL` — A03:2025
@@ -281,7 +289,6 @@ await db.promise().query(
 
 **Perché era pericoloso:** la funzione di ricerca è pubblica e ampiamente usata. Un attaccante autenticato (o non, nella versione senza JWT) poteva enumerare tutte le tabelle del database e estrarne il contenuto via UNION injection.
 
-**TC di verifica:** TC-03, TC-17, TC-104, TC-126, TC-172.
 
 ---
 
@@ -321,7 +328,6 @@ Creato `.env.example` come template. Aggiunto `.env` al `.gitignore`. Migrazione
 
 **Perché era pericoloso:** le credenziali hardcoded nel sorgente vengono tracciate da git e sono visibili a tutti i collaboratori, nei log CI/CD, nei fork pubblici e in qualsiasi dump del repository. Con password vuota su root, chiunque con accesso di rete al server poteva connettersi al database senza autenticazione.
 
-**TC di verifica:** TC-32, TC-44.
 
 ---
 
@@ -354,7 +360,6 @@ app.use('/api/debug', (req, res) => {
 
 **Perché era pericoloso:** `process.env` conteneva `JWT_SECRET`. Conoscendo il segreto JWT, un attaccante poteva firmare token arbitrari con qualsiasi `id` e `ruolo` — ottenendo accesso come qualsiasi responsabile senza credenziali. È la vulnerabilità più critica in combinazione con V-06.
 
-**TC di verifica:** TC-07, TC-18, TC-168.
 
 ---
 
@@ -392,7 +397,6 @@ app.use(cors({
 
 **Perché era pericoloso:** con CORS wildcard, un sito malevolo (`evil.com`) può fare richieste fetch verso le API GLT dal browser della vittima. Se la vittima è loggata, il browser invia automaticamente i cookie di sessione o, in questo caso, il token JWT se l'applicazione lo include nelle richieste. Il sito malevolo legge la risposta e ottiene i dati della vittima.
 
-**TC di verifica:** TC-08, TC-73, TC-134.
 
 ---
 
@@ -454,7 +458,6 @@ function requireRole(...ruoli) {
 
 **Perché era pericoloso:** in assenza di qualsiasi meccanismo di autenticazione server-side, chiunque conoscesse un URL delle API poteva invocarla con pieno successo — senza username, senza password, senza token. Il sistema operava come se tutti gli utenti fossero già autenticati.
 
-**TC di verifica:** TC-05, TC-52, TC-75, TC-76, TC-115, TC-124.
 
 ---
 
@@ -481,7 +484,6 @@ function requireRole(...ruoli) {
 
 **Perché era pericoloso:** `dangerouslySetInnerHTML` bypassa il meccanismo di escaping di React. Se un attaccante riusciva a controllare il valore di `message` (es. tramite manipolazione della risposta del server in uno scenario man-in-the-middle, o tramite un'API che rifletteva l'input), poteva iniettare script arbitrari nel browser della vittima — furto di token localStorage, redirect a siti di phishing, keylogging.
 
-**TC di verifica:** TC-09, TC-90.
 
 ---
 
@@ -533,7 +535,6 @@ app.use('/api/login', loginLimiter, loginRoutes);
 
 **Perché era pericoloso:** password deboli (es. `Password1!` nel seed) sono indovinabili con dizionari standard in pochi secondi se non c'è un limite ai tentativi. Senza rate limiting, l'unica difesa erano le password stesse.
 
-**TC di verifica:** TC-10, TC-25, TC-141.
 
 ---
 
@@ -565,7 +566,6 @@ app.use((err, req, res, next) => {
 
 **Perché era pericoloso:** lo stack trace rivela la struttura interna dell'applicazione — nomi e percorsi dei file sorgente, numeri di riga, librerie usate e le loro versioni. Un attaccante usa queste informazioni per identificare vulnerabilità note nella specifica versione di ogni componente.
 
-**TC di verifica:** TC-04, TC-12, TC-30.
 
 ---
 
@@ -618,7 +618,6 @@ router.delete('/:id', requireAuth, requireRole('responsabile'), validateId, asyn
 // Caposquadra → 403 Forbidden. Operaio → 403 Forbidden. Token mancante → 401.
 ```
 
-**TC di verifica:** TC-45, TC-136.
 
 ---
 
@@ -661,7 +660,6 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 });
 ```
 
-**TC di verifica:** TC-46, TC-138.
 
 ---
 
@@ -702,7 +700,6 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), vali
 });
 ```
 
-**TC di verifica:** TC-47, TC-144, TC-171.
 
 ---
 
@@ -749,7 +746,6 @@ router.get('/caposquadra/:id', requireAuth, requireRole('responsabile', 'caposqu
 });
 ```
 
-**TC di verifica:** TC-48, TC-130.
 
 ---
 
@@ -794,7 +790,6 @@ router.get('/:id', requireAuth, requireRole('responsabile'), validateId, async (
 });
 ```
 
-**TC di verifica:** TC-49, TC-131, TC-145.
 
 ---
 
@@ -821,7 +816,6 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), ...)
 
 Il ruolo `operaio` non è mai incluso in nessun `requireRole` call → blocco totale su tutti gli endpoint protetti dell'API.
 
-**TC di verifica:** TC-50, TC-137.
 
 ---
 
@@ -865,7 +859,6 @@ router.put('/:id', requireAuth, requireRole('responsabile'), ..., async (req, re
 });
 ```
 
-**TC di verifica:** TC-51, TC-143.
 
 ---
 
@@ -895,7 +888,6 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), asyn
 
 **Perché era pericoloso:** tutte le 20 vulnerabilità di questo sistema erano aggravate dall'assenza di autenticazione. IDOR, mass assignment, privilege escalation — tutte sfruttabili da chiunque, senza credenziali, semplicemente conoscendo l'URL. È la vulnerabilità con il più alto impatto combinato.
 
-**TC di verifica:** TC-05, TC-20, TC-33, TC-52, TC-115.
 
 ---
 
@@ -952,7 +944,6 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 });
 ```
 
-**TC di verifica:** TC-21, TC-37, TC-53, TC-63, TC-67, TC-69, TC-166, TC-167, TC-169.
 
 ---
 
