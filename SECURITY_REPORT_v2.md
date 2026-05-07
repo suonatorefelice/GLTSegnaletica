@@ -1,8 +1,7 @@
 # Security Report — GLT Segnaletica
 
 **Versione:** 9.1 — Finale  
-**Data:** 2026-05-06  
-**Classificazione:** RISERVATO — USO INTERNO  
+**Data:** 2026-05-06   
 **Autori:**  Pasquale Tucci, Gaetana Cennamo, Armando Imbimbo  
 **Riferimento normativo:** OWASP Top 10 2025, CWE/SANS Top 25
 
