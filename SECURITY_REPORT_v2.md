@@ -1068,14 +1068,12 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 | Porta 3306 non esposta | MySQL solo su rete Docker interna | DB non raggiungibile dall'esterno |
 | `env_file: .env` | Secrets via variabili d'ambiente | Nessuna credenziale hardcoded |
 
-### 6.2 Scansione Vulnerabilità (Trivy & Docker Scout)
+### 6.2 Scansione Vulnerabilità (Trivy)
 
-| CVE | Pacchetto | Severity | Stato |
-|---|---|---|---|
-| CVE-2026-42338 | `ip-address@10.1.0` (in npm globale) | MEDIUM 5.3 | Risolto — rimossa istruzione `RUN npm install -g npm@latest` |
-| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Accettato* — dipendente da Alpine upstream |
-
-*Vedere §8.2 per la spiegazione.
+| CVE | Pacchetto | Severity | Causa | Azione | Trivy post-fix |
+|---|---|---|---|---|---|
+| CVE-2026-42338 | `ip-address@10.1.0` (interno a npm) | MEDIUM 5.3 | `RUN npm install -g npm@latest` nel Dockerfile installava una versione di npm aggiornata che portava `ip-address@10.1.0` vulnerabile | Rimossa l'istruzione: il progetto usa il npm già incluso in `node:24-alpine`, senza installare npm globale. `ip-address` rimane presente internamente a npm ma non è esposto a input utente né raggiungibile dal codice — ignorato in Trivy con `.trivyignore` documentato | Non segnala |
+| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Presente nella base image Alpine, non nel codice del progetto | Nessuna azione possibile: il fix dipende da Alpine upstream che rilasci una versione aggiornata di `busybox`. Il processo nel container è esclusivamente `node server.js` — `busybox` non viene mai eseguito | Segnala — accettato (vedere §8.2) |
 
 ---
 
