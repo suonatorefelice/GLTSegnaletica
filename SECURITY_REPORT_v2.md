@@ -43,20 +43,28 @@ L'architettura è **3-tier**: React SPA (frontend) → Express REST API (backend
 
 ### 1.3 Stack Tecnologico di Sicurezza
 
-| Tecnologia | Versione | Scopo |
+**Librerie e Framework**
+
+| Libreria / Framework | Versione | Scopo |
 |---|---|---|
 | Node.js / Express | 24.x / 4.22.0 | Backend REST API & Business Logic |
-| JWT (`jsonwebtoken`) | 9.0.2 | Autenticazione Stateless (HS256) |
+| `jsonwebtoken` | 9.0.2 | Autenticazione Stateless (HS256) |
 | `bcryptjs` | 2.4.3 | Hashing password (cost factor default) |
 | `helmet` | 8.1.0 | Security Headers (CSP, X-Frame-Options, HSTS) |
 | `express-rate-limit` | 7.0.0 | Protezione Brute Force — 5 req / 15 min per IP |
 | `mysql2` | 3.12.0 | Driver MySQL con Prepared Statements |
 | `multer` | 2.1.1 | Upload file — validazione MIME type |
+
+**Strumenti di Analisi e Pipeline**
+
+| Strumento | Versione | Scopo |
+|---|---|---|
 | GitHub Actions | LATEST | Orchestrazione Security Pipeline |
-| Snyk / Semgrep | LATEST | Analisi Statica (SAST) |
+| Snyk | LATEST | Software Composition Analysis (SCA) |
+| Semgrep | LATEST | Analisi Statica (SAST) |
 | SonarCloud | LATEST | Code Quality + SAST |
 | OWASP ZAP | LATEST | Dynamic Analysis (DAST) |
-| Trivy + Docker Scout | LATEST | Container Image Scanning (CVE) |
+| Trivy | LATEST | Container Image Scanning (CVE) |
 | GitGuardian | LATEST | Secret Scanning su storia git |
 
 ### 1.4 Scope e Limitazioni
