@@ -13,7 +13,7 @@
 
 **GLT Segnaletica** è una web application full-stack per la gestione di cantieri stradali e interventi di segnaletica temporanea. Il progetto ha attraversato **9 versioni di analisi e remediation**, raggiungendo alla versione 9.1 la risoluzione completa di tutte le vulnerabilità identificate.
 
-**Stato finale (v9.1):** tutte le **20 vulnerabilità** (V-01..V-20) sono state rimediate nel codice sorgente. La test suite conta **175 test case** (TC-01..TC-175) tutti superati. La pipeline CI/CD è completamente operativa con **8 job automatizzati** che coprono unit test, SAST, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
+**Stato finale (v9.1):** tutte le **20 vulnerabilità** (V-01..V-20) sono state rimediate nel codice sorgente. La test suite conta **163 test case** (TC-01..TC-174) tutti superati. La pipeline CI/CD è completamente operativa con **8 job automatizzati** che coprono unit test, SAST, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
 
 | Severity | Iniziale | Stato finale |
 |----------|----------|--------------|
@@ -59,7 +59,7 @@ L'architettura è **3-tier**: React SPA (frontend) → Express REST API (backend
 | Strumento | Versione | Scopo |
 |---|---|---|
 | GitHub Actions | LATEST | Orchestrazione Security Pipeline |
-| Snyk | LATEST | Software Composition Analysis (SCA) |
+| Snyk | LATEST | Analisi delle Dipendenze |
 | Semgrep | LATEST | Analisi Statica (SAST) |
 | SonarCloud | LATEST | Code Quality + SAST |
 | OWASP ZAP | LATEST | Dynamic Analysis (DAST) |
@@ -107,7 +107,7 @@ Il modello RBAC è implementato nel middleware `middleware/auth.js` tramite due 
 | `POST /api/interventi/` | Si | 403 | 403 |
 | `PUT /api/interventi/:id` | Si | Si (propri, solo campi workflow) | 403 |
 | `DELETE /api/interventi/:id` | Si | 403 | 403 |
-| `GET /api/operai/` | Si | Si | 403 |
+| `GET /api/operai/` | Si | 403 | 403 |
 | `GET /api/cantieriDash/` | Si (propri) | 403 | 403 |
 | `GET /api/badge/` | Si | 403 | 403 |
 | `POST /api/foto/upload/:id` | Si | Si (propri interventi) | 403 |
@@ -124,7 +124,7 @@ Il modello RBAC è implementato nel middleware `middleware/auth.js` tramite due 
 | `/api/cantieri/:id` | GET/PUT/DELETE | JWT | responsabile | A01 (IDOR) |
 | `/api/interventi/` | GET/POST | JWT | responsabile/caposquadra | A01 |
 | `/api/interventi/:id` | PUT/DELETE | JWT | responsabile/caposquadra | A01, A04 |
-| `/api/operai/` | GET | JWT | responsabile/caposquadra | A02 |
+| `/api/operai/` | GET | JWT | responsabile | A02 |
 | `/api/cantieriDash/` | GET | JWT | responsabile | A01 |
 | `/api/badge/:id` | GET | JWT | responsabile | A01 (IDOR) |
 | `/api/foto/upload/:id` | POST | JWT | responsabile/caposquadra | A04 |
@@ -158,7 +158,7 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 
 | Job | Tool | Blocca? | Secret richiesto |
 |---|---|---|---|
-| `test` | Jest (175 TC) | Si | — |
+| `test` | Jest (163 TC) | Si | — |
 | `sonarcloud` | SonarCloud SAST | Si (Quality Gate) | `SONAR_TOKEN` |
 | `semgrep` | Semgrep OWASP | No (`|| true`) | `SEMGREP_APP_TOKEN` |
 | `snyk` | Snyk | Si (`--severity-threshold=high`) | `SNYK_TOKEN` |
@@ -172,9 +172,9 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 
 ## 3. Fase 1: Validazione Logica e Remediation (Job: `test`)
 
-### 3.1 Dettaglio Test Suite (TC-01..TC-175)
+### 3.1 Dettaglio Test Suite (TC-01..TC-174)
 
-La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento dalla base dati reale. I 175 test case sono organizzati in **15 gruppi (A-O)**, ciascuno corrispondente a un **dominio di sicurezza o funzionale omogeneo**.
+La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento dalla base dati reale. I 163 test case sono organizzati in **15 gruppi (A-O)**, ciascuno corrispondente a un **dominio di sicurezza o funzionale omogeneo**.
 
 **Criteri di raggruppamento:**
 
@@ -212,11 +212,11 @@ Il criterio di suddivisione è il **tipo di rischio o comportamento verificato**
 | L | TC-136..TC-145 | Access control granulare per ruolo, mass assignment su Responsabile | A01, A04 |
 | M | TC-146..TC-155 | File upload: path traversal, double extension, polyglot, MIME spoofing | A04 |
 | N | TC-156..TC-165 | Business logic: cascade delete, workflow stato, token reuse, security headers | A01, A05 |
-| O | TC-166..TC-175 | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
+| O | TC-166..TC-174 | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
 
 ### 3.1.1 Code Coverage (Job: `test`)
 
-Coverage misurata da Jest con `--coverage` su tutti i 175 test case. Report in formato LCOV generato come artifact di pipeline.
+Coverage misurata da Jest con `--coverage` su tutti i 163 test case. Report in formato LCOV generato come artifact di pipeline.
 
 | Metrica | Valore |
 |---|---|
@@ -994,27 +994,47 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 
 ### 4.1 Semgrep (Vulnerability Pattern)
 
-Analisi eseguita con regole `p/nodejs`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injection` su **64 file** con **2413 regole**. Rilevato **1 finding bloccante**.
+Analisi eseguita con regole `p/nodejs`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injection` su **64 file** con **2413 regole**. Semgrep è configurato in modalità report-only (`|| true`) — non blocca la pipeline.
+
+**Finding rilevato dal run di pipeline corrente:**
+
+#### SEMGREP-02 — Missing USER Directive in Dockerfile (CWE-284)
+
+| Campo | Valore |
+|---|---|
+| **ID** | SEMGREP-02 |
+| **Severity** | Warning |
+| **Regola** | `dockerfile.security.missing-user.missing-user` |
+| **CWE** | CWE-284 — Improper Access Control |
+| **File** | `Dockerfile:8` |
+| **Stato** | Accettato — vedere CONT-01 in §6.1 |
+
+Il processo `node server.js` gira come `root` (UID 0) perché il Dockerfile non include una direttiva `USER`. Il rischio e la motivazione dell'accettazione sono documentati in §6.1 come **CONT-01**.
+
+**Finding rilevato in fase di sviluppo (ora risolto):**
 
 #### SEMGREP-01 — XSS: Direct Response Write (CWE-79)
 
 | Campo | Valore |
 |---|---|
 | **ID** | SEMGREP-01 |
-| **Severity** | Blocking |
+| **Severity** | Warning |
 | **Regola** | `javascript.express.security.audit.xss.direct-response-write` |
 | **CWE** | CWE-79 — Cross-Site Scripting |
 | **OWASP** | A03:2025 — Injection |
 | **File** | `routes/fotoRoutes.js:123` |
+| **Stato** | Risolto — non segnalato dalla pipeline corrente |
 
 ```javascript
 // PRIMA — il BLOB binario dal DB viene scritto senza Content-Type
 res.send(rows[0].immagine);
 // Se il BLOB contiene HTML/JS, il browser lo interpreta ed esegue il codice
 
-// DOPO — Content-Type forzato al MIME type dell'immagine
-res.type(rows[0].mime_type || 'image/jpeg');
-res.send(rows[0].immagine);
+// DOPO — Content-Type forzato al MIME type dell'immagine + X-Content-Type-Options
+res.set('Content-Type', mimeType);
+res.set('X-Content-Type-Options', 'nosniff');
+res.set('Content-Disposition', 'inline');
+res.end(rows[0].immagine);
 // Il browser tratta il body come immagine — impossibile eseguirlo come script
 ```
 
@@ -1178,4 +1198,4 @@ I finding Medium/Low riguardano tutti l'endpoint radice `/` — una route static
 
 ---
 
-*Report generato il 2026-05-06. Ogni fix è collegato alla specifica categoria OWASP Top 10 2025 e verificato dai corrispondenti test case Jest (TC-01..TC-175).*
+*Report generato il 2026-05-06. Ogni fix è collegato alla specifica categoria OWASP Top 10 2025 e verificato dai corrispondenti test case Jest (TC-01..TC-174).*
