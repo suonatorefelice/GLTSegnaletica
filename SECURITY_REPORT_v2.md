@@ -167,35 +167,45 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 
 ### 3.1 Dettaglio Test Suite (TC-01..TC-175)
 
-La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento dalla base dati reale. I 175 test case sono stati aggiunti in **3 fasi successive** di analisi, ciascuna con un obiettivo diverso.
+La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento dalla base dati reale. I 175 test case sono organizzati in **15 gruppi (A-O)**, ciascuno corrispondente a un **dominio di sicurezza o funzionale omogeneo**.
 
 **Criteri di raggruppamento:**
 
-I test sono stati suddivisi seguendo due criteri principali: la **fase di sviluppo** in cui sono stati scritti (che riflette l'evoluzione dell'analisi di sicurezza) e il **tipo di verifica** che eseguono.
+Il criterio di suddivisione è il **tipo di rischio o comportamento verificato**: i test che riguardano la stessa categoria di attacco o la stessa area funzionale finiscono nello stesso gruppo, indipendentemente da quando sono stati scritti. In questo modo ogni gruppo è tematicamente coeso e consultabile in modo autonomo.
 
-Nella **prima fase (TC-01..TC-74)** i test hanno uno scopo puramente offensivo: documentano le vulnerabilità identificate durante la revisione del codice e verificano che il sistema le esponga effettivamente. Sono stati scritti prima delle fix — quindi fallivano sul codice originale e passano solo dopo la remediation. All'interno di questa fase i test sono ulteriormente organizzati per tipo di attacco: prima le injection e i problemi di autenticazione (TC-01..TC-17), poi i problemi di accesso e configurazione generali (TC-18..TC-44), poi i test RBAC/IDOR specifici per ruolo (TC-45..TC-53), e infine la copertura dei route minori come foto, badge e dashboard che erano stati ignorati nella prima analisi (TC-54..TC-74).
+- **A** raccoglie tutti i test sulle injection e sull'autenticazione di base (SQLi su login/ricerca, JWT malformato), perché condividono lo stesso vettore d'attacco: input non sanificato che raggiunge il layer di persistenza o di autenticazione.
+- **B** copre l'access control generale a livello di applicazione: endpoint di debug esposti, IDOR generici, CORS mal configurato, assenza di rate limiting e mass assignment — vulnerabilità eterogenee per tecnica ma tutte riconducibili a una policy di accesso insufficiente.
+- **C** isola i test RBAC per ruolo specifico (responsabile, caposquadra, operaio, privilege escalation), perché richiedono fixture distinte per ogni ruolo e il loro scopo è verificare i confini di autorizzazione tra ruoli.
+- **D** raggruppa i test sulle route secondarie (foto, badge, dashboard) che in una prima analisi erano state escluse dal perimetro e sono state aggiunte per completare la copertura; condividono la caratteristica di riguardare endpoint non-core.
+- **E** contiene i test di happy path funzionale: verificano che le operazioni legittime (login, CRUD, dashboard) funzionino correttamente dopo le fix, senza entrare in scenari di attacco.
+- **F** raccoglie i test di validazione degli input (campi obbligatori, formati data, enum, booleani): verificano che il server rifiuti dati malformati con il codice HTTP corretto, indipendentemente dal ruolo del chiamante.
+- **G** copre gli edge case e i boundary: risultati vuoti, risorse inesistenti (404), valori limite, overflow numerici e scenari di concorrenza — casi limite che non appartengono né agli attacchi né all'happy path.
+- **H** contiene i test di performance e scalabilità (N+1 queries, connection pool, large result set, timeout): verificano la tenuta del sistema sotto carico, aspetto distinto dalla correttezza funzionale.
+- **I** raggruppa i test di contratto API: verificano che le risposte rispettino il formato JSON atteso dal frontend e che i codici di errore (400/401/403/404) siano coerenti con la specifica.
+- **J** raccoglie i test di regressione post-fix: ri-eseguono gli scenari di attacco più critici (SQLi, RBAC, timing, JWT expiry) dopo la remediation per garantire che non siano stati reintrodotti.
+- **K** approfondisce gli attacchi JWT avanzati (alg:none, key confusion, kid injection) e SQLi su endpoint secondari — attacchi che richiedevano conoscenza specialistica e sono stati aggiunti in un secondo momento di analisi.
+- **L** copre l'access control granulare: ownership cross-utente, mass assignment sul campo `Responsabile`, scenari IDOR specifici per cantiere — più granulari rispetto al gruppo B.
+- **M** raggruppa interamente la sicurezza dell'upload dei file: path traversal, double extension, polyglot, MIME spoofing — un dominio tecnico autonomo con i propri vettori di attacco.
+- **N** copre la business logic: cascade delete, workflow di stato degli interventi, riuso di token revocati, presenza degli header di sicurezza — comportamenti che non si classificano come injection né come access control puro.
+- **O** raccoglie i test di data exposure avanzata: IDOR su badge, esposizione di variabili d'ambiente nel debug endpoint, `SELECT *` che restituisce `password_hash`, claim JWT superflui — tutti casi di fuga di informazioni sensibili.
 
-Nella **seconda fase (TC-75..TC-125)** i test cambiano natura: non cercano vulnerabilità ma verificano che il sistema funzioni correttamente dopo le fix. Comprendono happy path (le operazioni legittime devono riuscire), validazione degli input (i dati malformati devono essere rifiutati con il codice HTTP corretto), edge case e boundary, test di performance e concorrenza, contratti API con il frontend e test di regressione che garantiscono che le fix non abbiano introdotto nuovi problemi.
-
-Nella **terza fase (TC-126..TC-175)** i test approfondiscono attacchi avanzati che richiedevano analisi più specialistica: attacchi specifici al JWT (alg:none, key confusion, kid injection), SQL injection su endpoint secondari, IDOR cross-cantiere, sicurezza dell'upload dei file (path traversal, MIME spoofing, file polyglot), edge case di business logic e data exposure avanzata su badge, debug endpoint e operai.
-
-| Gruppo | TC range | Fase | Tipo di verifica | OWASP 2025 |
-|---|---|---|---|---|
-| A | TC-01..TC-17 | 1 — Security | Injection e autenticazione: SQLi su login e ricerca, JWT edge cases | A03, A01 |
-| B | TC-18..TC-44 | 1 — Security | Access control generale: debug endpoint, IDOR, CORS, rate limit, mass assignment | A01, A05, A07 |
-| C | TC-45..TC-53 | 1 — Security | RBAC per ruolo: cantieri, interventi, operaio, privilege escalation | A01 |
-| D | TC-54..TC-74 | 1 — Security | Route minori: foto, badge, dashboard, app hardening, error handler | A01, A04, A05 |
-| E | TC-75..TC-85 | 2 — Funzionale | Happy path: login, CRUD cantieri/interventi, dashboard, operai | — |
-| F | TC-86..TC-95 | 2 — Funzionale | Input validation: campi obbligatori, date, numeri, enum, booleani | A03 |
-| G | TC-96..TC-105 | 2 — Funzionale | Edge case: risultati vuoti, 404, boundary date, overflow, concorrenza | A05 |
-| H | TC-106..TC-110 | 2 — Funzionale | Performance: N+1 queries, connection pool, large result set, timeout | — |
-| I | TC-111..TC-120 | 2 — Funzionale | Integrazione API: contratti JSON, error handling 400/401/403/404 | — |
-| J | TC-121..TC-125 | 2 — Funzionale | Regressione post-fix: SQLi, RBAC, timing, JWT expiry, logout | — |
-| K | TC-126..TC-135 | 3 — Avanzata | JWT attacks (alg:none, key confusion, kid injection), SQLi avanzato, CORS | A02, A03 |
-| L | TC-136..TC-145 | 3 — Avanzata | Access control granulare per ruolo, mass assignment su Responsabile | A01, A04 |
-| M | TC-146..TC-155 | 3 — Avanzata | File upload: path traversal, double extension, polyglot, MIME spoofing | A04 |
-| N | TC-156..TC-165 | 3 — Avanzata | Business logic: cascade delete, workflow stato, token reuse, security headers | A01, A05 |
-| O | TC-166..TC-175 | 3 — Avanzata | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
+| Gruppo | TC range | Dominio | OWASP 2025 |
+|---|---|---|---|
+| A | TC-01..TC-17 | Injection e autenticazione: SQLi su login e ricerca, JWT edge cases | A03, A01 |
+| B | TC-18..TC-44 | Access control generale: debug endpoint, IDOR, CORS, rate limit, mass assignment | A01, A05, A07 |
+| C | TC-45..TC-53 | RBAC per ruolo: cantieri, interventi, operaio, privilege escalation | A01 |
+| D | TC-54..TC-74 | Route minori: foto, badge, dashboard, app hardening, error handler | A01, A04, A05 |
+| E | TC-75..TC-85 | Happy path: login, CRUD cantieri/interventi, dashboard, operai | — |
+| F | TC-86..TC-95 | Input validation: campi obbligatori, date, numeri, enum, booleani | A03 |
+| G | TC-96..TC-105 | Edge case: risultati vuoti, 404, boundary date, overflow, concorrenza | A05 |
+| H | TC-106..TC-110 | Performance: N+1 queries, connection pool, large result set, timeout | — |
+| I | TC-111..TC-120 | Integrazione API: contratti JSON, error handling 400/401/403/404 | — |
+| J | TC-121..TC-125 | Regressione post-fix: SQLi, RBAC, timing, JWT expiry, logout | — |
+| K | TC-126..TC-135 | JWT attacks avanzati (alg:none, key confusion, kid injection), SQLi avanzato | A02, A03 |
+| L | TC-136..TC-145 | Access control granulare per ruolo, mass assignment su Responsabile | A01, A04 |
+| M | TC-146..TC-155 | File upload: path traversal, double extension, polyglot, MIME spoofing | A04 |
+| N | TC-156..TC-165 | Business logic: cascade delete, workflow stato, token reuse, security headers | A01, A05 |
+| O | TC-166..TC-175 | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
 
 ### 3.2 Vulnerability Findings (V-01..V-20) — Tabella Riepilogativa
 
