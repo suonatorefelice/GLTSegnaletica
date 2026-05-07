@@ -207,6 +207,30 @@ Il criterio di suddivisione è il **tipo di rischio o comportamento verificato**
 | N | TC-156..TC-165 | Business logic: cascade delete, workflow stato, token reuse, security headers | A01, A05 |
 | O | TC-166..TC-175 | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
 
+### 3.1.1 Code Coverage (Job: `test`)
+
+Coverage misurata da Jest con `--coverage` su tutti i 175 test case. Report in formato LCOV generato come artifact di pipeline.
+
+| Metrica | Valore |
+|---|---|
+| Line coverage | 86.7% (450/519) |
+| Function coverage | 94.1% (48/51) |
+| Branch coverage | 85.8% (345/402) |
+
+| File | Line coverage |
+|---|---|
+| `routes/loginRoutes.js` | 97.0% |
+| `middleware/auth.js` | 94.4% |
+| `app.js` | 90.7% |
+| `routes/cantiereDashRoutes.js` | 90.0% |
+| `routes/cantiereRoutes.js` | 89.7% |
+| `routes/fotoRoutes.js` | 86.5% |
+| `routes/operaiRoutes.js` | 85.7% |
+| `routes/badgeRespRoutes.js` | 85.0% |
+| `routes/interventoRoutes.js` | 78.7% |
+
+Il file con coverage più bassa è `interventoRoutes.js` (78.7%) — gestisce la logica di ownership più complessa (3 ruoli, percorsi IDOR, mass assignment) e alcune diramazioni difensive di fallback risultano difficili da raggiungere con i mock del database.
+
 ### 3.2 Vulnerability Findings (V-01..V-20) — Tabella Riepilogativa
 
 | ID | Severity | OWASP 2025 | CWE | Descrizione | Stato | Test Case |
@@ -1106,7 +1130,19 @@ Fix in produzione: leggere le password da variabili d'ambiente o da un secret ma
 
 ### 7.1 OWASP ZAP Integration
 
-OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001` in modalità report-only. Il middleware `helmet` garantisce i security header su tutte le risposte.
+OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001` in modalità report-only (non blocca la pipeline). ZAP ha raggiunto 3 endpoint (`/`, `/robots.txt`, `/sitemap.xml`) — gli endpoint API autenticati non sono stati raggiunti perché ZAP non dispone di token JWT validi. Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, superficie CSRF eliminata per design.
+
+**Risultati scan (dalla pipeline):**
+
+| Livello | Finding | Istanze | Stato |
+|---|---|---|---|
+| Medium | CSP: `font-src 'self' https: data:` e `style-src 'self' https: 'unsafe-inline'` troppo permissivi | 2 | Accettato — configurazione helmet default; il backend non serve CSS né font, rilevante solo sul frontend |
+| Medium | CSP: `style-src` contiene `'unsafe-inline'` | 2 | Accettato — stessa ragione; helmet default per API pura |
+| Low | Header `Cross-Origin-Embedder-Policy` assente | 2 | Accettato — non richiesto per API REST JSON-only |
+| Low | Header `Permissions-Policy` assente | 2 | Accettato — non richiesto per API REST senza accesso a risorse browser |
+| Info | Contenuto cacheable su `/`, `/robots.txt`, `/sitemap.xml` | 4 | Informativo — endpoint statici non sensibili |
+
+**Header di sicurezza presenti (verificati da ZAP):**
 
 | Header | Valore | Protezione |
 |---|---|---|
@@ -1115,7 +1151,7 @@ OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001`
 | `X-Content-Type-Options` | `nosniff` | Previene MIME sniffing |
 | `X-Frame-Options` | `SAMEORIGIN` | Anti-clickjacking |
 
-Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, superficie CSRF eliminata per design.
+I finding Medium/Low riguardano tutti l'endpoint radice `/` — una route statica che risponde `"Server è attivo e funzionante!"`. Gli endpoint API (`/api/*`) non sono stati raggiunti da ZAP. Per un'API REST pura i finding CSP e COEP non hanno impatto pratico di sicurezza: non viene servito HTML, CSS o JavaScript agli utenti finali.
 
 ---
 
