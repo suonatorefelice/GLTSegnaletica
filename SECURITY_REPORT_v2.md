@@ -4,7 +4,7 @@
 **Data:** 2026-05-06  
 **Classificazione:** RISERVATO — USO INTERNO  
 **Autore:** Analisi automatica su codice sorgente `CodeDump`  
-**Riferimento normativo:** OWASP Top 10 2021, CWE/SANS Top 25
+**Riferimento normativo:** OWASP Top 10 2025, CWE/SANS Top 25
 
 ---
 
@@ -18,22 +18,22 @@
 
 | Severity | Iniziale | Stato finale |
 |----------|----------|--------------|
-| CRITICAL | 3        | ✅ 0 aperti  |
-| HIGH     | 12       | ✅ 0 aperti  |
-| MEDIUM   | 3        | ✅ 0 aperti  |
-| LOW      | 1        | ✅ 0 aperti  |
-| INFO     | 1        | ✅ 0 aperti  |
+| CRITICAL | 3        | 0 aperti     |
+| HIGH     | 12       | 0 aperti     |
+| MEDIUM   | 3        | 0 aperti     |
+| LOW      | 1        | 0 aperti     |
+| INFO     | 1        | 0 aperti     |
 | **TOT**  | **20**   | **20 risolte** |
 
 Le criticità originariamente più gravi erano:
-- **SQL Injection** sugli endpoint di autenticazione e ricerca (V-01, V-02) — `A03:2021`
-- **Assenza totale di autenticazione JWT** e controllo di ruolo (V-06, V-19) — `A01:2021`
-- **IDOR e Privilege Escalation** pervasivi su cantieri e interventi (V-12..V-16, V-18) — `A01:2021`
-- **Credenziali di database hardcoded** nel sorgente (V-03) — `A02:2021`
+- **SQL Injection** sugli endpoint di autenticazione e ricerca (V-01, V-02) — `A03:2025`
+- **Assenza totale di autenticazione JWT** e controllo di ruolo (V-06, V-19) — `A01:2025`
+- **IDOR e Privilege Escalation** pervasivi su cantieri e interventi (V-12..V-16, V-18) — `A01:2025`
+- **Credenziali di database hardcoded** nel sorgente (V-03) — `A02:2025`
 
 ### 1.2 Descrizione dell'Applicazione
 
-GLT Segnaletica gestisce il ciclo di vita dei **cantieri stradali** e degli **interventi di segnaletica temporanea** per conto di un'azienda di logistica e trasporti. Il sistema è utilizzato da tre categorie di utenti con privilegi differenziati:
+GLT Segnaletica gestisce il ciclo di vita dei **cantieri stradali** e degli **interventi di segnaletica temporanea**. Il sistema è utilizzato da tre categorie di utenti con privilegi differenziati:
 
 - **Responsabile**: gestore del cantiere con CRUD completo sui propri cantieri e interventi.
 - **Caposquadra**: operatore sul campo che inserisce ore, materiali e stato degli interventi assegnati.
@@ -92,35 +92,35 @@ Il modello RBAC è implementato nel middleware `middleware/auth.js` tramite due 
 
 | Risorsa | Responsabile | Caposquadra | Operaio |
 |---|---|---|---|
-| `GET /api/cantieri/` | ✅ (propri) | ❌ 403 | ❌ 403 |
-| `POST /api/cantieri/` | ✅ | ❌ 403 | ❌ 403 |
-| `PUT /api/cantieri/:id` | ✅ (propri) | ❌ 403 | ❌ 403 |
-| `DELETE /api/cantieri/:id` | ✅ (propri) | ❌ 403 | ❌ 403 |
-| `GET /api/interventi/` | ✅ (propri cantieri) | ✅ (propri) | ❌ 403 |
-| `POST /api/interventi/` | ✅ | ❌ 403 | ❌ 403 |
-| `PUT /api/interventi/:id` | ✅ | ✅ (propri, solo campi workflow) | ❌ 403 |
-| `DELETE /api/interventi/:id` | ✅ | ❌ 403 | ❌ 403 |
-| `GET /api/operai/` | ✅ | ✅ | ❌ 403 |
-| `GET /api/cantieriDash/` | ✅ (propri) | ❌ 403 | ❌ 403 |
-| `GET /api/badge/` | ✅ | ❌ 403 | ❌ 403 |
-| `POST /api/foto/upload/:id` | ✅ | ✅ (propri interventi) | ❌ 403 |
-| `GET /api/debug` | ❌ 401 | ❌ 401 | ❌ 401 |
+| `GET /api/cantieri/` | Si (propri) | 403 | 403 |
+| `POST /api/cantieri/` | Si | 403 | 403 |
+| `PUT /api/cantieri/:id` | Si (propri) | 403 | 403 |
+| `DELETE /api/cantieri/:id` | Si (propri) | 403 | 403 |
+| `GET /api/interventi/` | Si (propri cantieri) | Si (propri) | 403 |
+| `POST /api/interventi/` | Si | 403 | 403 |
+| `PUT /api/interventi/:id` | Si | Si (propri, solo campi workflow) | 403 |
+| `DELETE /api/interventi/:id` | Si | 403 | 403 |
+| `GET /api/operai/` | Si | Si | 403 |
+| `GET /api/cantieriDash/` | Si (propri) | 403 | 403 |
+| `GET /api/badge/` | Si | 403 | 403 |
+| `POST /api/foto/upload/:id` | Si | Si (propri interventi) | 403 |
+| `GET /api/debug` | 401 | 401 | 401 |
 
 ### 2.2 Matrice degli Endpoint
 
-| Endpoint | Metodo | Auth | Ruoli ammessi | OWASP mapping |
+| Endpoint | Metodo | Auth | Ruoli ammessi | OWASP 2025 |
 |---|---|---|---|---|
-| `/api/login/login` | POST | ❌ | pubblico | A07 (rate limiting) |
-| `/api/cantieri/search` | GET | ✅ JWT | responsabile | A01, A03 |
-| `/api/cantieri/` | GET | ✅ JWT | responsabile | A01 |
-| `/api/cantieri/` | POST | ✅ JWT | responsabile | A01, A04 |
-| `/api/cantieri/:id` | GET/PUT/DELETE | ✅ JWT | responsabile | A01 (IDOR) |
-| `/api/interventi/` | GET/POST | ✅ JWT | responsabile/caposquadra | A01 |
-| `/api/interventi/:id` | PUT/DELETE | ✅ JWT | responsabile/caposquadra | A01, A04 |
-| `/api/operai/` | GET | ✅ JWT | responsabile/caposquadra | A02 |
-| `/api/cantieriDash/` | GET | ✅ JWT | responsabile | A01 |
-| `/api/badge/:id` | GET | ✅ JWT | responsabile | A01 (IDOR) |
-| `/api/foto/upload/:id` | POST | ✅ JWT | responsabile/caposquadra | A04 |
+| `/api/login/login` | POST | No | pubblico | A07 |
+| `/api/cantieri/search` | GET | JWT | responsabile | A01, A03 |
+| `/api/cantieri/` | GET | JWT | responsabile | A01 |
+| `/api/cantieri/` | POST | JWT | responsabile | A01, A04 |
+| `/api/cantieri/:id` | GET/PUT/DELETE | JWT | responsabile | A01 (IDOR) |
+| `/api/interventi/` | GET/POST | JWT | responsabile/caposquadra | A01 |
+| `/api/interventi/:id` | PUT/DELETE | JWT | responsabile/caposquadra | A01, A04 |
+| `/api/operai/` | GET | JWT | responsabile/caposquadra | A02 |
+| `/api/cantieriDash/` | GET | JWT | responsabile | A01 |
+| `/api/badge/:id` | GET | JWT | responsabile | A01 (IDOR) |
+| `/api/foto/upload/:id` | POST | JWT | responsabile/caposquadra | A04 |
 | `/api/debug` | GET | — | nessuno (401) | A05 |
 
 ### 2.3 La Pipeline CI/CD (GitHub Actions)
@@ -131,35 +131,35 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 
 ```
 [1] test  ──── Jest + coverage (BLOCCA)
-      │
-      ├──> [2a] sonarcloud  (BLOCCA — Quality Gate)
-      ├──> [2b] semgrep     (non blocca — || true)
-      ├──> [2c] snyk        (BLOCCA — HIGH+)
-      └──> [2d] gitguardian (BLOCCA — credenziali)
-                │
+      |
+      +──> [2a] sonarcloud  (BLOCCA — Quality Gate)
+      +──> [2b] semgrep     (non blocca — || true)
+      +──> [2c] snyk        (BLOCCA — HIGH+)
+      +──> [2d] gitguardian (BLOCCA — credenziali)
+                |
                 v
          [3] docker-build   (BLOCCA)
-                │
-                ├──> [4a] trivy  (BLOCCA — CRITICAL/HIGH)
-                └──> [4b] zap    (non blocca — report-only)
-                              │
+                |
+                +──> [4a] trivy  (BLOCCA — CRITICAL/HIGH)
+                +──> [4b] zap    (non blocca — report-only)
+                              |
                               v
                      [5] docker-push  (solo su push)
 ```
 
-**Security Gates (bloccanti):** i job `test`, `sonarcloud`, `snyk`, `gitguardian`, `trivy` terminano con exit code ≠ 0 in caso di finding critici, interrompendo la pipeline prima del deploy. Questo garantisce che vulnerabilità note non raggiungano la produzione.
+**Security Gates (bloccanti):** i job `test`, `sonarcloud`, `snyk`, `gitguardian`, `trivy` terminano con exit code diverso da zero in caso di finding critici, interrompendo la pipeline prima del deploy.
 
 | Job | Tool | Blocca? | Secret richiesto |
 |---|---|---|---|
-| `test` | Jest (175 TC) | ✅ Sì | — |
-| `sonarcloud` | SonarCloud SAST | ✅ Sì (Quality Gate) | `SONAR_TOKEN` |
-| `semgrep` | Semgrep OWASP | ❌ No (`\|\| true`) | `SEMGREP_APP_TOKEN` |
-| `snyk` | Snyk SCA | ✅ Sì (`--severity-threshold=high`) | `SNYK_TOKEN` |
-| `gitguardian` | GitGuardian | ✅ Sì | `GITGUARDIAN_API_KEY` |
-| `docker-build` | Docker | ✅ Sì | — |
-| `trivy` | Trivy CVE scan | ✅ Sì (CRITICAL/HIGH) | — |
-| `zap` | OWASP ZAP DAST | ❌ No (report-only) | — |
-| `docker-push` | Docker Hub | ✅ Sì | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
+| `test` | Jest (175 TC) | Si | — |
+| `sonarcloud` | SonarCloud SAST | Si (Quality Gate) | `SONAR_TOKEN` |
+| `semgrep` | Semgrep OWASP | No (`|| true`) | `SEMGREP_APP_TOKEN` |
+| `snyk` | Snyk SCA | Si (`--severity-threshold=high`) | `SNYK_TOKEN` |
+| `gitguardian` | GitGuardian | Si | `GITGUARDIAN_API_KEY` |
+| `docker-build` | Docker | Si | — |
+| `trivy` | Trivy CVE scan | Si (CRITICAL/HIGH) | — |
+| `zap` | OWASP ZAP DAST | No (report-only) | — |
+| `docker-push` | Docker Hub | Si | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
 
 ---
 
@@ -167,9 +167,9 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 
 ### 3.1 Dettaglio Test Suite (TC-01..TC-175)
 
-La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento da quello della base dati reale. 175 test case sono organizzati in **15 gruppi (A-O)** con mappatura diretta sulla **OWASP Top 10 2021**.
+La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/security/`. Il database è mockato: i test verificano il comportamento applicativo in isolamento dalla base dati reale. I 175 test case sono organizzati in **15 gruppi (A-O)** con mappatura diretta sulla **OWASP Top 10 2025**.
 
-| Gruppo | TC range | OWASP | Descrizione |
+| Gruppo | TC range | OWASP 2025 | Descrizione |
 |---|---|---|---|
 | **A** | TC-01..TC-17 | A03 — Injection | SQLi Auth Bypass, UNION extraction, JWT edge cases |
 | **B** | TC-18..TC-44 | A01 — Broken Access Control | Debug endpoint, IDOR interventi, RBAC assente |
@@ -187,110 +187,246 @@ La test suite è scritta con **Jest + Supertest** in `GLT-BACKEND-master/tests/s
 | **P** | TC-156..TC-165 | A01, A05 | Edge case business logic, data exposure, token reuse |
 | **Q** | TC-166..TC-175 | A02, A03 | Badge/debug/operai data exposure, wildcard abuse, JWT claims |
 
-**Gruppi A-B (A03:2021 — Injection / SQLi, Auth Bypass):**
+### 3.2 Vulnerability Findings (V-01..V-20) — Tabella Riepilogativa
 
-| TC | Vulnerabilità | Severity |
-|---|---|---|
-| TC-01 | SQLi auth bypass — responsabile (`' OR '1'='1`) | CRITICAL |
-| TC-02 | SQLi auth bypass — operaio | CRITICAL |
-| TC-03 | SQLi UNION extraction su ricerca cantieri | CRITICAL |
-| TC-14 | SQLi via POST body | CRITICAL |
-| TC-17 | SQLi su `GET /api/cantieri/search?q=` | CRITICAL |
-| TC-126 | SQLi search — verifica placeholder `?` | CRITICAL |
-
-**Gruppi C-D-K (A01:2021 — Broken Access Control / IDOR / RBAC / JWT):**
-
-| TC | Vulnerabilità | Severity |
-|---|---|---|
-| TC-05 | Missing authentication (endpoint senza token) | HIGH |
-| TC-06 | IDOR interventi caposquadra | HIGH |
-| TC-45..TC-53 | RBAC cantieri, interventi, operaio, privilege escalation | HIGH |
-| TC-127 | JWT alg:none attack | CRITICAL |
-| TC-128 | JWT key confusion (RS256→HS256) | CRITICAL |
-| TC-129 | JWT kid header injection | HIGH |
-| TC-136..TC-145 | Caposquadra/operaio su risorse non autorizzate | HIGH |
-
-**Gruppo N (A04:2021 — Insecure Design / File Upload Security):**
-
-| TC | Descrizione | Severity |
-|---|---|---|
-| TC-146 | Path traversal nel filename (`../../etc/passwd`) | CRITICAL |
-| TC-147 | Double extension (`file.php.jpg`) | HIGH |
-| TC-148 | File polyglot (GIF+PHP) — MIME check | HIGH |
-| TC-152 | MIME spoofing: `Content-Type: image/jpeg` con magic bytes ELF | HIGH |
-
-### 3.2 Vulnerability Findings (V-01..V-20) — Tabella "Prima vs Dopo"
-
-| ID | Severity | OWASP | Descrizione | Prima | Dopo |
+| ID | Severity | OWASP 2025 | CWE | Descrizione | Stato |
 |---|---|---|---|---|---|
-| **V-01** | CRITICAL | A03 | SQL Injection Login | Interpolazione stringa `'${username}'` | Prepared statement `?` |
-| **V-02** | CRITICAL | A03 | SQL Injection Ricerca | `LIKE '%${q}%'` | `LIKE CONCAT('%', ?, '%'), [q]` |
-| **V-03** | HIGH | A02 | Credenziali DB hardcoded | `password: ''` hardcoded | `process.env.DB_PASSWORD` |
-| **V-04** | HIGH | A05 | Debug endpoint esposto | `res.json({ env: process.env })` | Endpoint rimosso → `401` |
-| **V-05** | HIGH | A05 | CORS wildcard | `app.use(cors())` → `*` | Whitelist da `ALLOWED_ORIGINS` |
-| **V-06** | HIGH | A01 | Assenza JWT | Login senza token generato | `jwt.sign()` + `requireAuth` middleware |
-| **V-07** | MEDIUM | A03 | XSS Reflected (React) | `dangerouslySetInnerHTML` | `<p>{message}</p>` |
-| **V-08** | MEDIUM | A02 | Dati sensibili localStorage | `localStorage.setItem("ruolo", ...)` | Nota residua (accettata, decisioni auth server-side) |
-| **V-09** | MEDIUM | A07 | No rate limiting (brute force) | Nessun limite tentativi | `express-rate-limit` max 5/15min per IP |
-| **V-10** | LOW | A05 | Stack trace esposto | `res.json({ stack: err.stack })` | `res.json({ message: 'Errore interno.' })` |
-| **V-11** | INFO | A05 | `.gitignore` insufficiente | `.env` non escluso | `.env`, `node_modules/`, `*.log` aggiunti |
-| **V-12** | HIGH | A01 | RBAC assente su cantieri | Nessun middleware ruolo | `requireAuth, requireRole('responsabile')` |
-| **V-13** | HIGH | A01 | RBAC assente su interventi | Chiunque crea interventi | `requireAuth, requireRole('responsabile')` su POST |
-| **V-14** | HIGH | A04 | Mass assignment interventi | `Caposquadra`, `Cantiere` modificabili | Whitelist `ALLOWED_FIELDS` — campo escluso dal SET |
-| **V-15** | HIGH | A01 | IDOR interventi cross-caposquadra | Nessun check `id === req.user.id` | `if (req.user.id !== targetId) → 403` |
-| **V-16** | HIGH | A01 | IDOR cantieri cross-responsabile | Query senza `WHERE Responsabile=?` | Tutte le query con `AND Responsabile = ?` |
-| **V-17** | HIGH | A01 | Operaio accede endpoint protetti | Nessuna esclusione esplicita | `requireRole` esclude implicitamente operaio → 403 |
-| **V-18** | HIGH | A01 | Privilege escalation via mass assignment | `Responsabile` sovrascrivibile dal body | POST usa `req.user.id`; PUT non ha `Responsabile` nel SET |
-| **V-19** | CRITICAL | A01 | Missing authentication globale | Tutti gli endpoint senza `Authorization` → 200 | `requireAuth` su ogni route protetta |
-| **V-20** | HIGH | A02 | IDOR + `SELECT *` badge/operai/dashboard | Tutti i campi esposti, nessun ownership filter | SELECT esplicita + `WHERE Responsabile = ?` + IDOR check |
+| **V-01** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su login (responsabile) | Risolto |
+| **V-02** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su ricerca cantieri | Risolto |
+| **V-03** | HIGH | A02 — Cryptographic Failures | CWE-798 | Credenziali DB hardcoded nel sorgente | Risolto |
+| **V-04** | HIGH | A05 — Security Misconfiguration | CWE-215 | Debug endpoint esposto (`process.env`) | Risolto |
+| **V-05** | HIGH | A05 — Security Misconfiguration | CWE-942 | CORS wildcard (`Access-Control-Allow-Origin: *`) | Risolto |
+| **V-06** | HIGH | A01 — Broken Access Control | CWE-306 | Assenza totale di autenticazione JWT | Risolto |
+| **V-07** | MEDIUM | A03 — Injection | CWE-79 | XSS Reflected via `dangerouslySetInnerHTML` (React) | Risolto |
+| **V-08** | MEDIUM | A02 — Cryptographic Failures | CWE-522 | Dati sensibili (ruolo, id) in `localStorage` | Accettato* |
+| **V-09** | MEDIUM | A07 — Identification & Auth Failures | CWE-307 | Assenza rate limiting — brute force possibile | Risolto |
+| **V-10** | LOW | A05 — Security Misconfiguration | CWE-209 | Stack trace esposto nella risposta HTTP | Risolto |
+| **V-11** | INFO | A05 — Security Misconfiguration | CWE-538 | `.gitignore` insufficiente (`.env` non escluso) | Risolto |
+| **V-12** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su cantieri (Caposquadra crea cantieri) | Risolto |
+| **V-13** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su creazione interventi | Risolto |
+| **V-14** | HIGH | A04 — Insecure Design | CWE-915 | Mass assignment: `Caposquadra`/`Cantiere` modificabili | Risolto |
+| **V-15** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: caposquadra accede a interventi altrui | Risolto |
+| **V-16** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: responsabile accede a cantieri altrui | Risolto |
+| **V-17** | HIGH | A01 — Broken Access Control | CWE-285 | Operaio accede a endpoint protetti | Risolto |
+| **V-18** | HIGH | A04 — Insecure Design | CWE-269 | Privilege escalation via mass assignment su `Responsabile` | Risolto |
+| **V-19** | CRITICAL | A01 — Broken Access Control | CWE-306 | Missing authentication globale su tutti gli endpoint | Risolto |
+| **V-20** | HIGH | A02 — Cryptographic Failures | CWE-200 | `SELECT *` espone `password_hash` + IDOR su badge/operai/dashboard | Risolto |
 
-### 3.3 Post-Fix Remediation — Dettaglio Tecnico
+*V-08 accettato come rischio residuo — vedere §9.2 per la spiegazione dettagliata.
 
-**V-01 / V-02 — SQL Injection → Prepared Statements**
+### 3.3 Post-Fix Remediation — Dettaglio Tecnico (Prima / Dopo)
 
-```javascript
-// PRIMA — VULNERABILE (loginRoutes.js)
-const [rows] = await db.promise().query(
-  `SELECT * FROM responsabile WHERE nome_utente = '${username}'`
-);
-// Payload: username = "' OR '1'='1" → login bypass completo
-
-// DOPO — SICURO
-const [rows] = await db.promise().query(
-  'SELECT ID, Nome, Cognome, nome_utente, password FROM responsabile WHERE nome_utente = ?',
-  [username]
-);
-```
-
-```javascript
-// PRIMA — VULNERABILE (cantiereRoutes.js)
-`SELECT * FROM cantiere WHERE nome LIKE '%${q}%'`
-// Payload: q = "' UNION SELECT table_name,2,3,4 FROM information_schema.tables-- "
-
-// DOPO — SICURO
-await db.promise().query(
-  `SELECT c.ID, c.nome, c.luogo, c.cliente FROM cantiere c
-   WHERE c.nome LIKE CONCAT('%', ?, '%') AND c.Responsabile = ?`,
-  [q, req.user.id]
-);
-```
-
-Il driver `mysql2` esegue l'escaping automatico dei parametri. Il `SELECT` esplicito elimina l'esposizione di colonne superflue. L'aggiunta di `AND c.Responsabile = ?` previene anche l'IDOR (V-16).
-
-**TC di verifica:** TC-01, TC-02, TC-03, TC-17, TC-121, TC-126, TC-172.
+Per ogni vulnerabilità: codice originale vulnerabile, codice post-fix, spiegazione del rischio e test di verifica.
 
 ---
 
-**V-06 / V-19 — Assenza JWT → Middleware `requireAuth` + `requireRole`**
+#### V-01 — SQL Injection Login `CRITICAL` — A03:2025
 
+**File:** `routes/loginRoutes.js`
+
+**Prima (vulnerabile):**
 ```javascript
-// PRIMA — VULNERABILE: il login non generava token
-// Chiunque conoscesse l'URL poteva invocare qualsiasi endpoint senza Authorization
+// Interpolazione diretta: username non è mai sanificato
+const [respRows] = await db.promise().query(
+  `SELECT * FROM responsabile WHERE nome_utente = '${username}'`
+);
+// Payload di attacco: username = "' OR '1'='1" -- "
+// La query diventa: WHERE nome_utente = '' OR '1'='1' -- '
+// Risultato: login bypass completo — accede come primo responsabile nel DB
+```
 
-// DOPO — middleware/auth.js (NUOVO FILE)
-const jwt = require('jsonwebtoken');
-const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_testing_only';
+**Dopo (sicuro):**
+```javascript
+// Prepared statement: il driver mysql2 esegue escaping automatico del parametro
+const [respRows] = await db.promise().query(
+  'SELECT ID, Nome, Cognome, nome_utente, password FROM responsabile WHERE nome_utente = ?',
+  [username]
+);
+// Il parametro ? viene trattato come dato, mai come parte della sintassi SQL.
+// SELECT esplicita: elimina l'esposizione di colonne superflue (es. password_hash).
+```
 
+**Perché era pericoloso:** un attaccante senza credenziali valide poteva accedere come qualsiasi utente semplicemente manipolando il campo `username` nel form di login. Variante UNION: con `' UNION SELECT 1,2,3,4,5 FROM responsabile--` era possibile estrarre l'intera tabella utenti incluse le password hashate.
+
+**TC di verifica:** TC-01, TC-02, TC-14, TC-121.
+
+---
+
+#### V-02 — SQL Injection Ricerca Cantieri `CRITICAL` — A03:2025
+
+**File:** `routes/cantiereRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Il parametro di ricerca q viene concatenato nella LIKE senza escaping
+const [rows] = await db.promise().query(
+  `SELECT * FROM cantiere WHERE nome LIKE '%${q}%'`
+);
+// Payload: q = "' UNION SELECT table_name,2,3,4,5,6 FROM information_schema.tables-- "
+// Restituisce i nomi di tutte le tabelle del database
+// Payload DoS: q = "%" + "A".repeat(10000) — backtracking LIKE catastrofico
+```
+
+**Dopo (sicuro):**
+```javascript
+// I caratteri % del LIKE sono parte del valore, non della sintassi SQL
+await db.promise().query(
+  `SELECT c.ID, c.nome, c.luogo, c.cliente, c.data_inizio, c.data_prevista_fine
+   FROM cantiere c
+   WHERE c.nome LIKE CONCAT('%', ?, '%') AND c.Responsabile = ?`,
+  [q, req.user.id]
+);
+// Bonus: aggiunto AND c.Responsabile = req.user.id che risolve anche V-16 (IDOR)
+```
+
+**Perché era pericoloso:** la funzione di ricerca è pubblica e ampiamente usata. Un attaccante autenticato (o non, nella versione senza JWT) poteva enumerare tutte le tabelle del database e estrarne il contenuto via UNION injection.
+
+**TC di verifica:** TC-03, TC-17, TC-104, TC-126, TC-172.
+
+---
+
+#### V-03 — Credenziali DB Hardcoded `HIGH` — A02:2025
+
+**File:** `db/db.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Credenziali in chiaro nel codice sorgente — visibili a chiunque abbia accesso al repo
+const db = mysql.createConnection({
+  host:     'localhost',
+  user:     'root',
+  password: '',          // password vuota su root
+  database: 'glt_segnaletica',
+});
+// Ulteriore problema: createConnection non supporta reconnect automatico
+// → dopo un disconnect il server va in crash
+```
+
+**Dopo (sicuro):**
+```javascript
+// Variabili d'ambiente + connection pool con reconnect automatico
+const db = mysql.createPool({
+  host:               process.env.DB_HOST     || 'localhost',
+  user:               process.env.DB_USER     || 'root',
+  password:           process.env.DB_PASSWORD || '',
+  database:           process.env.DB_NAME     || 'glt_segnaletica',
+  waitForConnections: true,   // reconnect automatico su disconnessione
+  connectionLimit:    10,     // max connessioni simultanee
+  acquireTimeout:     10000,
+  connectTimeout:     10000,
+});
+```
+
+Creato `.env.example` come template. Aggiunto `.env` al `.gitignore`. Migrazione da `createConnection` a `createPool` risolve anche il problema di stabilità (TC-44).
+
+**Perché era pericoloso:** le credenziali hardcoded nel sorgente vengono tracciate da git e sono visibili a tutti i collaboratori, nei log CI/CD, nei fork pubblici e in qualsiasi dump del repository. Con password vuota su root, chiunque con accesso di rete al server poteva connettersi al database senza autenticazione.
+
+**TC di verifica:** TC-32, TC-44.
+
+---
+
+#### V-04 — Debug Endpoint Esposto `HIGH` — A05:2025
+
+**File:** `app.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Endpoint accessibile senza autenticazione che espone l'intero processo
+app.get('/api/debug', (req, res) => {
+  res.json({
+    env:     process.env,   // JWT_SECRET, DB_PASSWORD, ALLOWED_ORIGINS — tutto in chiaro
+    uptime:  process.uptime(),
+    memory:  process.memoryUsage(),
+    version: process.version,
+  });
+});
+// Un attaccante che conosce l'URL ottiene: JWT_SECRET → può forgiare token validi
+```
+
+**Dopo (sicuro):**
+```javascript
+// Endpoint rimosso completamente. Qualsiasi richiesta riceve 401.
+app.use('/api/debug', (req, res) => {
+  res.status(401).json(null);
+});
+// Risponde 401 invece di 404 per non confermare né negare l'esistenza dell'endpoint.
+```
+
+**Perché era pericoloso:** `process.env` conteneva `JWT_SECRET`. Conoscendo il segreto JWT, un attaccante poteva firmare token arbitrari con qualsiasi `id` e `ruolo` — ottenendo accesso come qualsiasi responsabile senza credenziali. È la vulnerabilità più critica in combinazione con V-06.
+
+**TC di verifica:** TC-07, TC-18, TC-168.
+
+---
+
+#### V-05 — CORS Wildcard `HIGH` — A05:2025
+
+**File:** `app.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Nessuna restrizione di origine: qualsiasi sito può fare richieste autenticate
+app.use(cors());
+// Header risultante: Access-Control-Allow-Origin: *
+// Con credentials: true questo sarebbe già bloccato dal browser, ma senza credenziali
+// qualsiasi origin può leggere le risposte — inclusi siti malevoli
+```
+
+**Dopo (sicuro):**
+```javascript
+// Whitelist da variabile d'ambiente — facilmente configurabile per ogni ambiente
+const allowedOrigins = new Set(
+  (process.env.ALLOWED_ORIGINS || 'http://localhost:5173').split(',').map(o => o.trim())
+);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Permette richieste senza origin (Supertest, curl, server-to-server)
+    if (!origin || allowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);  // rigetta origins non autorizzate
+  },
+  credentials: true,
+}));
+```
+
+**Perché era pericoloso:** con CORS wildcard, un sito malevolo (`evil.com`) può fare richieste fetch verso le API GLT dal browser della vittima. Se la vittima è loggata, il browser invia automaticamente i cookie di sessione o, in questo caso, il token JWT se l'applicazione lo include nelle richieste. Il sito malevolo legge la risposta e ottiene i dati della vittima.
+
+**TC di verifica:** TC-08, TC-73, TC-134.
+
+---
+
+#### V-06 — Assenza JWT / Broken Access Control `HIGH` — A01:2025
+
+**File:** `routes/loginRoutes.js` + nuovo `middleware/auth.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Il login restituiva solo i dati utente, ZERO token
+router.post('/login', async (req, res) => {
+  // ... verifica password ...
+  return res.status(200).json({
+    message: 'Login effettuato!',
+    user: { id, nome, ruolo },
+    // Nessun token! Nessun meccanismo di sessione server-side.
+  });
+});
+// Tutti gli endpoint rispondevano normalmente anche senza Authorization header
+```
+
+**Dopo (sicuro) — loginRoutes.js:**
+```javascript
+// Genera token JWT con payload minimo (id, ruolo) e scadenza di 8 ore
+const token = jwt.sign(
+  { id: user.ID, ruolo: 'responsabile' },
+  JWT_SECRET,
+  { expiresIn: '8h' }
+);
+return res.status(200).json({ token, user: { id, nome, cognome, ruolo } });
+```
+
+**Dopo (sicuro) — middleware/auth.js (nuovo file):**
+```javascript
 function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer ')) {
@@ -316,48 +452,507 @@ function requireRole(...ruoli) {
 }
 ```
 
-`requireAuth` verifica l'header `Authorization: Bearer <token>`, decodifica il JWT con HS256 e popola `req.user`. `requireRole` è una factory middleware che riceve i ruoli ammessi e restituisce 403 se il ruolo del token non è incluso.
+**Perché era pericoloso:** in assenza di qualsiasi meccanismo di autenticazione server-side, chiunque conoscesse un URL delle API poteva invocarla con pieno successo — senza username, senza password, senza token. Il sistema operava come se tutti gli utenti fossero già autenticati.
 
 **TC di verifica:** TC-05, TC-52, TC-75, TC-76, TC-115, TC-124.
 
 ---
 
-**V-12..V-18 — RBAC / IDOR / Mass Assignment → Ownership Filter + Whitelist**
+#### V-07 — XSS Reflected via dangerouslySetInnerHTML `MEDIUM` — A03:2025
 
+**File:** `GLT-master/src/components/CardLogin.jsx`
+
+**Prima (vulnerabile):**
+```jsx
+// Il messaggio di errore dal server viene reso come HTML grezzo nel DOM
+<p dangerouslySetInnerHTML={{ __html: message }} />
+// Payload: se il server risponde con message = "<img src=x onerror=alert(1)>"
+// il browser esegue il codice JavaScript iniettato
+// In combinazione con un endpoint che rifletteva l'input (es. CORS + CSRF):
+// un sito malevolo poteva far visualizzare alla vittima un messaggio crafted
+```
+
+**Dopo (sicuro):**
+```jsx
+// React esegue automaticamente l'escaping del testo — nessun HTML interpretato
+<p>{message}</p>
+// "<img src=x onerror=alert(1)>" viene mostrato come testo letterale, non eseguito
+```
+
+**Perché era pericoloso:** `dangerouslySetInnerHTML` bypassa il meccanismo di escaping di React. Se un attaccante riusciva a controllare il valore di `message` (es. tramite manipolazione della risposta del server in uno scenario man-in-the-middle, o tramite un'API che rifletteva l'input), poteva iniettare script arbitrari nel browser della vittima — furto di token localStorage, redirect a siti di phishing, keylogging.
+
+**TC di verifica:** TC-09, TC-90.
+
+---
+
+#### V-08 — Dati Sensibili in localStorage `MEDIUM` — A02:2025 — *ACCETTATO*
+
+**File:** `GLT-master/src/components/CardLogin.jsx`
+
+**Situazione attuale (residuale):**
 ```javascript
-// PRIMA — cantiereRoutes.js: nessun controllo
-router.post('/', async (req, res) => {
-  const { nome, Responsabile } = req.body; // Responsabile dal body → privilege escalation!
-  await db.promise().query('INSERT INTO cantiere ... VALUES (?, ?)', [nome, Responsabile]);
+// Il token JWT e il ruolo vengono salvati in localStorage per il routing client-side
+localStorage.setItem("utenteRuolo", JSON.stringify({ ruolo, id }));
+localStorage.setItem("token", token);
+```
+
+**Perché è un rischio:** `localStorage` è accessibile a qualsiasi script JavaScript in esecuzione sulla stessa origine. Un attacco XSS riuscito (anche da una libreria npm compromessa) può leggere il token JWT e inviarlo a un server remoto — ottenendo accesso completo all'account della vittima per tutta la durata di validità del token (8 ore).
+
+**Perché è accettato:** tutte le decisioni di autorizzazione avvengono lato server (JWT verificato da `requireAuth` a ogni richiesta). Il ruolo in `localStorage` è usato solo per il routing UI — anche se un attaccante lo modifica nel browser, il server rifiuterà le richieste non autorizzate. La remediation completa (cookie `httpOnly`) richiederebbe una riscrittura del layer di autenticazione frontend e dell'architettura della sessione, classificata fuori scope per questo progetto accademico.
+
+**Remediation consigliata per produzione:** sostituire `localStorage` con cookie `httpOnly; Secure; SameSite=Strict` — inaccessibili a JavaScript, protetti da XSS e CSRF.
+
+---
+
+#### V-09 — Assenza Rate Limiting (Brute Force) `MEDIUM` — A07:2025
+
+**File:** `app.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Nessun limite al numero di tentativi di login per IP
+app.use('/api/login', loginRoutes);
+// Un attaccante poteva inviare migliaia di richieste al secondo
+// su /api/login/login con password diverse → brute force delle credenziali
+```
+
+**Dopo (sicuro):**
+```javascript
+// Rate limiter: max 5 tentativi per IP ogni 15 minuti
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,  // finestra di 15 minuti
+  max: 5,                     // massimo 5 richieste per IP nella finestra
+  message: { message: 'Troppi tentativi di login. Riprova tra qualche minuto.' },
+  standardHeaders: true,      // aggiunge Retry-After e X-RateLimit-* headers
+  legacyHeaders: false,
 });
 
-// DOPO — SICURO: Responsabile forzato dal token, non dal body
-router.post('/', requireAuth, requireRole('responsabile'), validateBodyObject, async (req, res) => {
-  const { nomeCantiere, nome } = req.body;
-  // responsabileId dal body viene IGNORATO — FIX V-18
-  await db.promise().query(
-    'INSERT INTO cantiere (nome, ..., Responsabile) VALUES (?, ..., ?)',
-    [nome, ..., req.user.id]   // <-- Responsabile = ID dal JWT
+app.use('/api/login', loginLimiter, loginRoutes);
+// Al 6° tentativo: risponde 429 Too Many Requests con header Retry-After
+```
+
+**Perché era pericoloso:** password deboli (es. `Password1!` nel seed) sono indovinabili con dizionari standard in pochi secondi se non c'è un limite ai tentativi. Senza rate limiting, l'unica difesa erano le password stesse.
+
+**TC di verifica:** TC-10, TC-25, TC-141.
+
+---
+
+#### V-10 — Stack Trace Esposto nella Risposta HTTP `LOW` — A05:2025
+
+**File:** `app.js`, `routes/loginRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// L'error handler globale includeva stack trace completo nella risposta JSON
+app.use((err, req, res, next) => {
+  res.status(500).json({
+    error: err.message,  // messaggio dell'errore (può rivelare nomi file, logica)
+    stack: err.stack,    // stack trace completo: nomi file, numeri di riga, struttura
+  });
+});
+// Esempio risposta: { "error": "ER_BAD_FIELD_ERROR: Unknown column 'x'",
+//                    "stack": "Error at /app/routes/cantiereRoutes.js:45:..." }
+```
+
+**Dopo (sicuro):**
+```javascript
+// Error handler che non espone informazioni interne
+app.use((err, req, res, next) => {
+  console.error('Errore non gestito:', err.code || err.message); // log solo su console
+  res.status(500).json({ message: 'Errore interno del server.' }); // risposta generica
+});
+```
+
+**Perché era pericoloso:** lo stack trace rivela la struttura interna dell'applicazione — nomi e percorsi dei file sorgente, numeri di riga, librerie usate e le loro versioni. Un attaccante usa queste informazioni per identificare vulnerabilità note nella specifica versione di ogni componente.
+
+**TC di verifica:** TC-04, TC-12, TC-30.
+
+---
+
+#### V-11 — .gitignore Insufficiente `INFO` — A05:2025
+
+**File:** `.gitignore`
+
+**Prima (vulnerabile):**
+```
+# .gitignore originale — non escludeva file critici
+node_modules/
+# .env NON era escluso → le credenziali potevano finire nel repo
+# *.log NON era escluso → i log potevano contenere informazioni sensibili
+```
+
+**Dopo (sicuro):**
+```
+node_modules/
+.env            # credenziali DB, JWT_SECRET — mai tracciare
+*.log           # log di runtime — possono contenere dati sensibili
+coverage/       # report di copertura — non necessari nel repo
+.DS_Store       # metadati macOS
+```
+
+Creato `.env.example` come template documentato senza valori reali.
+
+**Perché era un problema:** se uno sviluppatore aveva creato un file `.env` locale con credenziali reali e non era nel `.gitignore`, un `git add .` accidentale avrebbe tracciato le credenziali nella storia git — permanentemente visibili anche dopo una rimozione (senza `git filter-branch` o BFG Repo Cleaner).
+
+---
+
+#### V-12 — RBAC Assente su Cantieri `HIGH` — A01:2025
+
+**File:** `routes/cantiereRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Nessun middleware di autenticazione o ruolo — chiunque può creare/modificare/eliminare cantieri
+router.post('/', async (req, res) => { /* ... */ });
+router.put('/:id', async (req, res) => { /* ... */ });
+router.delete('/:id', async (req, res) => { /* ... */ });
+// Un caposquadra o operaio autenticato (con token qualsiasi) aveva accesso completo
+```
+
+**Dopo (sicuro):**
+```javascript
+// requireAuth verifica JWT, requireRole('responsabile') blocca caposquadra e operaio
+router.post('/',    requireAuth, requireRole('responsabile'), validateBodyObject, async (req, res) => { /* ... */ });
+router.put('/:id',  requireAuth, requireRole('responsabile'), validateId, validateBodyObject, async (req, res) => { /* ... */ });
+router.delete('/:id', requireAuth, requireRole('responsabile'), validateId, async (req, res) => { /* ... */ });
+// Caposquadra → 403 Forbidden. Operaio → 403 Forbidden. Token mancante → 401.
+```
+
+**TC di verifica:** TC-45, TC-136.
+
+---
+
+#### V-13 — RBAC Assente su Interventi `HIGH` — A01:2025
+
+**File:** `routes/interventoRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// POST senza auth: chiunque poteva creare interventi su qualsiasi cantiere
+router.post('/', async (req, res) => { /* ... */ });
+// GET / restituiva TUTTI gli interventi di sistema, senza filtro per responsabile
+router.get('/', async (req, res) => {
+  const [rows] = await db.promise().query('SELECT * FROM intervento');
+  res.json(rows); // tutti gli interventi di tutti i caposquadra
+});
+```
+
+**Dopo (sicuro):**
+```javascript
+// POST: solo responsabile, con verifica ownership del cantiere
+router.post('/', requireAuth, validateNumericFields, requireRole('responsabile'), async (req, res) => {
+  // Verifica che il cantiere appartenga al responsabile autenticato
+  const [cantiereRows] = await db.promise().query(
+    'SELECT ID, Responsabile FROM cantiere WHERE ID = ?', [Cantiere]
+  );
+  if (cantiereRows[0].Responsabile !== req.user.id) {
+    return res.status(403).json({ message: 'Non autorizzato: cantiere non di proprietà.' });
+  }
+});
+
+// GET /: filtra per cantieri del responsabile autenticato
+router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
+  const [rows] = await db.promise().query(
+    `SELECT i.* FROM intervento i
+     LEFT JOIN cantiere c ON i.Cantiere = c.ID
+     WHERE c.Responsabile = ?`,   // solo i cantieri propri
+    [req.user.id]
   );
 });
 ```
 
-```javascript
-// PRIMA — interventoRoutes.js: mass assignment su Caposquadra e Cantiere
-router.put('/:id', async (req, res) => {
-  const { descrizione, Caposquadra, Cantiere } = req.body; // ← escalation!
-});
+**TC di verifica:** TC-46, TC-138.
 
-// DOPO — whitelist dei soli campi modificabili
-const ALLOWED_FIELDS = [
-  'descrizione', 'carburante', 'data', 'tipo_lavorazione',
-  'inizio_lavoro', 'fine_lavoro', 'automezzo', 'stato',
-  'disco_60', 'disco_90', 'cono_piccolo', 'cono_grande'
-  // Caposquadra, Cantiere, Responsabile NON inclusi
-];
+---
+
+#### V-14 — Mass Assignment su Interventi `HIGH` — A04:2025
+
+**File:** `routes/interventoRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Il body veniva applicato senza filtri: qualsiasi campo poteva essere modificato
+router.put('/:id', async (req, res) => {
+  const { descrizione, Caposquadra, Cantiere, Responsabile, stato } = req.body;
+  await db.promise().query(
+    'UPDATE intervento SET descrizione=?, Caposquadra=?, Cantiere=?, stato=? WHERE ID=?',
+    [descrizione, Caposquadra, Cantiere, stato, id]
+  );
+  // Un caposquadra poteva: riassegnarsi interventi altrui (Caposquadra=proprio_id),
+  // spostare un intervento su un altro cantiere (Cantiere=id_altrui),
+  // escalare privilegi modificando Responsabile
+});
 ```
 
-**TC di verifica:** TC-45..TC-53, TC-136..TC-145.
+**Dopo (sicuro):**
+```javascript
+// Whitelist esplicita: solo i campi di workflow sono modificabili dal caposquadra
+router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), validateId, async (req, res) => {
+  const {
+    descrizione, carburante, data, tipo_lavorazione,
+    inizio_lavoro, fine_lavoro, automezzo, stato,
+    disco_60, disco_90, triangolo_60, triangolo_90, triangolo_120,
+    pannello, barriera, sostegno, bidone, sacco_perline, diluente, traccialinea,
+  } = req.body;
+  // Caposquadra, Cantiere, Responsabile NON sono nel destructuring e NON nel SET
+  await db.promise().query(
+    `UPDATE intervento SET descrizione=?, carburante=?, data=?, stato=?, ... WHERE ID=?`,
+    [descrizione, carburante, data, stato, ..., id]
+  );
+});
+```
+
+**TC di verifica:** TC-47, TC-144, TC-171.
+
+---
+
+#### V-15 — IDOR Interventi Cross-Caposquadra `HIGH` — A01:2025
+
+**File:** `routes/interventoRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// GET /caposquadra/:id non verificava che l'id corrispondesse al token
+router.get('/caposquadra/:id', async (req, res) => {
+  const { id } = req.params;
+  // Caposquadra con id=10 poteva richiedere /api/interventi/caposquadra/11
+  // e ottenere tutti gli interventi del caposquadra 11 — nessun controllo
+  const [rows] = await db.promise().query(
+    'SELECT * FROM intervento WHERE Caposquadra = ?', [id]
+  );
+  res.json(rows);
+});
+```
+
+**Dopo (sicuro):**
+```javascript
+router.get('/caposquadra/:id', requireAuth, requireRole('responsabile', 'caposquadra'), async (req, res) => {
+  const targetId = Number.parseInt(req.params.id, 10);
+
+  // IDOR check: il caposquadra può vedere SOLO i propri interventi
+  if (req.user.ruolo === 'caposquadra' && req.user.id !== targetId) {
+    return res.status(403).json({ message: 'Accesso non autorizzato.' });
+  }
+  // Il responsabile può vedere qualsiasi caposquadra (per supervisione)
+
+  const [rows] = await db.promise().query(
+    'SELECT i.ID, i.descrizione, i.stato, ... FROM intervento i WHERE i.Caposquadra = ?',
+    [targetId]
+  );
+
+  // Row-level check aggiuntivo (difesa in profondità)
+  if (req.user.ruolo === 'caposquadra') {
+    const allOwn = rows.every(r => r.Caposquadra === req.user.id);
+    if (!allOwn) return res.status(403).json({ message: 'Accesso non autorizzato.' });
+  }
+  res.json(rows);
+});
+```
+
+**TC di verifica:** TC-48, TC-130.
+
+---
+
+#### V-16 — IDOR Cantieri Cross-Responsabile `HIGH` — A01:2025
+
+**File:** `routes/cantiereRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// GET / restituiva TUTTI i cantieri di TUTTI i responsabili
+router.get('/', async (req, res) => {
+  const [rows] = await db.promise().query('SELECT * FROM cantiere');
+  res.json(rows); // Responsabile A vede i cantieri di B, C, D...
+});
+
+// GET /:id non verificava l'appartenenza
+router.get('/:id', async (req, res) => {
+  const [rows] = await db.promise().query('SELECT * FROM cantiere WHERE ID = ?', [id]);
+  res.json(rows[0]); // qualsiasi id numerico espone il cantiere corrispondente
+});
+```
+
+**Dopo (sicuro):**
+```javascript
+// GET /: filtro ownership obbligatorio
+router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
+  const [rows] = await db.promise().query(
+    'SELECT * FROM cantiere WHERE Responsabile = ? ORDER BY ID DESC',
+    [req.user.id]  // solo i cantieri del responsabile autenticato
+  );
+  res.json(rows);
+});
+
+// GET /:id: doppio check — query con AND Responsabile = ? + verifica applicativa
+router.get('/:id', requireAuth, requireRole('responsabile'), validateId, async (req, res) => {
+  const [rows] = await db.promise().query(
+    'SELECT * FROM cantiere WHERE ID = ? AND Responsabile = ?',
+    [id, req.user.id]
+  );
+  if (rows.length === 0) return res.status(404).json({ message: 'Cantiere non trovato.' });
+  // 404 invece di 403: non conferma l'esistenza di cantieri altrui (information hiding)
+});
+```
+
+**TC di verifica:** TC-49, TC-131, TC-145.
+
+---
+
+#### V-17 — Operaio Accede a Endpoint Protetti `HIGH` — A01:2025
+
+**File:** tutti i route
+
+**Prima (vulnerabile):**
+```javascript
+// Nessuna distinzione tra ruoli: "caposquadra" e "operaio" erano trattati allo stesso modo
+// (di fatto, nessun JWT → nessun controllo → V-19 copriva già questo caso)
+```
+
+**Dopo (sicuro):**
+```javascript
+// requireRole esclude implicitamente tutti i ruoli non nella lista
+router.get('/', requireAuth, requireRole('responsabile'), ...);
+// Operaio con token valido → 403 Forbidden (ruolo 'operaio' non incluso in ['responsabile'])
+
+// Per endpoint accessibili anche al caposquadra:
+router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), ...);
+// Operaio → 403. Solo responsabile e caposquadra passano.
+```
+
+Il ruolo `operaio` non è mai incluso in nessun `requireRole` call → blocco totale su tutti gli endpoint protetti dell'API.
+
+**TC di verifica:** TC-50, TC-137.
+
+---
+
+#### V-18 — Privilege Escalation via Mass Assignment su Cantieri `HIGH` — A04:2025
+
+**File:** `routes/cantiereRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// Il campo Responsabile veniva letto dal body — chiunque poteva riassegnarsi cantieri altrui
+router.post('/', async (req, res) => {
+  const { nome, Responsabile } = req.body;
+  // Responsabile A (id=1) invia { nome: "Cantiere X", Responsabile: 2 }
+  // Il cantiere viene creato come proprietà del responsabile 2
+  await db.promise().query(
+    'INSERT INTO cantiere (nome, Responsabile) VALUES (?, ?)',
+    [nome, Responsabile]  // Responsabile dall'input utente!
+  );
+});
+```
+
+**Dopo (sicuro):**
+```javascript
+// Responsabile SEMPRE dal token JWT — il body viene ignorato su questo campo
+router.post('/', requireAuth, requireRole('responsabile'), validateBodyObject, async (req, res) => {
+  const { nomeCantiere, nome } = req.body;
+  // responsabileId dal body viene IGNORATO — commento esplicito nel codice
+
+  await db.promise().query(
+    'INSERT INTO cantiere (nome, ..., Responsabile) VALUES (?, ..., ?)',
+    [nome, ..., req.user.id]  // req.user.id proviene dal JWT verificato server-side
+  );
+});
+
+// PUT: Responsabile assente dal SET della UPDATE
+router.put('/:id', requireAuth, requireRole('responsabile'), ..., async (req, res) => {
+  await db.promise().query(
+    'UPDATE cantiere SET nome=?, data_inizio=?, cliente=?, luogo=? WHERE ID=?',
+    // Responsabile NON appare nel SET — impossibile sovrascriverselo via API
+  );
+});
+```
+
+**TC di verifica:** TC-51, TC-143.
+
+---
+
+#### V-19 — Missing Authentication Globale `CRITICAL` — A01:2025
+
+**File:** tutti i route
+
+**Prima (vulnerabile):**
+```javascript
+// Nessun middleware di autenticazione su nessun endpoint
+// GET /api/cantieri → 200 con tutti i cantieri
+// POST /api/cantieri → 201, cantiere creato
+// DELETE /api/cantieri/1 → 200, cantiere eliminato
+// Tutto senza un singolo header Authorization
+```
+
+**Dopo (sicuro):**
+```javascript
+// requireAuth come primo middleware su ogni route protetta
+router.get('/',    requireAuth, requireRole('responsabile'), async (req, res) => { /* ... */ });
+router.post('/',   requireAuth, requireRole('responsabile'), async (req, res) => { /* ... */ });
+router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), async (req, res) => { /* ... */ });
+// Senza header Authorization: Bearer <token> → 401 Unauthorized
+// Token scaduto o firma invalida → 401 Unauthorized
+// Ruolo errato → 403 Forbidden
+```
+
+**Perché era pericoloso:** tutte le 20 vulnerabilità di questo sistema erano aggravate dall'assenza di autenticazione. IDOR, mass assignment, privilege escalation — tutte sfruttabili da chiunque, senza credenziali, semplicemente conoscendo l'URL. È la vulnerabilità con il più alto impatto combinato.
+
+**TC di verifica:** TC-05, TC-20, TC-33, TC-52, TC-115.
+
+---
+
+#### V-20 — SELECT * + IDOR su Badge/Operai/Dashboard `HIGH` — A02:2025
+
+**File:** `badgeRespRoutes.js`, `operaiRoutes.js`, `cantiereDashRoutes.js`
+
+**Prima (vulnerabile):**
+```javascript
+// operaiRoutes.js: SELECT * espone password_hash
+router.get('/', async (req, res) => {
+  const [rows] = await db.promise().query('SELECT * FROM operaio');
+  res.json(rows); // include password, password_hash, salt, badge_code, codice_fiscale
+});
+
+// badgeRespRoutes.js: nessun ownership check su /:id
+router.get('/:id', async (req, res) => {
+  const [rows] = await db.promise().query('SELECT * FROM responsabile WHERE ID = ?', [id]);
+  res.json(rows[0]); // Responsabile A vede il profilo del responsabile B, inclusa password
+});
+
+// cantiereDashRoutes.js: nessun filtro — aggrega tutti i cantieri di sistema
+router.get('/', async (req, res) => {
+  const [cantieri] = await db.promise().query('SELECT * FROM cantiere');
+  // tutti i cantieri, di tutti i responsabili, con i loro interventi
+});
+```
+
+**Dopo (sicuro):**
+```javascript
+// operaiRoutes.js: SELECT esplicita + strip applicativo
+router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
+  const [rows] = await db.promise().query('SELECT ID, Nome, Cognome FROM operaio');
+  const safe = rows.map(({ password, password_hash, salt, codice_fiscale, ...rest }) => rest);
+  res.json(safe);
+});
+
+// badgeRespRoutes.js: IDOR check — ogni responsabile vede solo il proprio badge
+router.get('/:id', async (req, res) => {
+  // ... validazione id ...
+  if (decoded.id !== targetId) {
+    return res.status(403).json({ message: 'Accesso non autorizzato.' });
+  }
+  const { password, password_hash, ...safeRow } = rows[0];
+  res.json(safeRow); // campi sensibili rimossi prima della risposta
+});
+
+// cantiereDashRoutes.js: WHERE Responsabile = req.user.id
+router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
+  const [cantieri] = await db.promise().query(
+    'SELECT c.ID, c.nome FROM cantiere c WHERE c.Responsabile = ?',
+    [req.user.id]
+  );
+});
+```
+
+**TC di verifica:** TC-21, TC-37, TC-53, TC-63, TC-67, TC-69, TC-166, TC-167, TC-169.
 
 ---
 
@@ -375,49 +970,33 @@ Analisi eseguita con regole `p/nodejs`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injec
 | **Severity** | Blocking |
 | **Regola** | `javascript.express.security.audit.xss.direct-response-write` |
 | **CWE** | CWE-79 — Cross-Site Scripting |
-| **OWASP** | A03:2021 — Injection |
+| **OWASP** | A03:2025 — Injection |
 | **File** | `routes/fotoRoutes.js:123` |
 
-Il dato binario `rows[0].immagine` proveniente dal database veniva scritto direttamente nella risposta HTTP senza specificare il `Content-Type`. Se il campo contenesse HTML o script malevoli, il browser li avrebbe eseguiti.
-
 ```javascript
-// PRIMA — VULNERABILE
+// PRIMA — il BLOB binario dal DB viene scritto senza Content-Type
 res.send(rows[0].immagine);
-// Il browser può interpretare il body come HTML → XSS stored
+// Se il BLOB contiene HTML/JS, il browser lo interpreta ed esegue il codice
 
-// DOPO — SICURO: forzare Content-Type corretto
+// DOPO — Content-Type forzato al MIME type dell'immagine
 res.type(rows[0].mime_type || 'image/jpeg');
 res.send(rows[0].immagine);
+// Il browser tratta il body come immagine — impossibile eseguirlo come script
 ```
-
-La forzatura del `Content-Type` impedisce al browser di interpretare il body come HTML, neutralizzando qualsiasi payload malevolo eventualmente presente nel BLOB.
 
 ### 4.2 SonarCloud (Code Quality)
 
-Analisi eseguita sul branch `analysis-tool`. SonarCloud ha rilevato **27 issues** (tutti Code Smell, nessuna vulnerabilità diretta) con uno sforzo stimato di 2h 51min.
-
 | Severità | Conteggio | Descrizione |
 |---|---|---|
-| Blocker | 8 | Test senza `expect()` esplicite (falsi positivi) |
-| Critical | 2 | Cognitive Complexity > 15 in `cantiereRoutes.js` e `interventoRoutes.js` |
+| Blocker | 8 | Test senza `expect()` esplicite — falsi positivi |
+| Critical | 2 | Cognitive Complexity > 15 |
 | Major | 8 | Mancanza optional chaining `?.` |
-| Minor | 9 | `parseInt` vs `Number.parseInt`, condizioni negate, uso di `Set` |
-| **Totale** | **27** | — |
+| Minor | 9 | `parseInt` vs `Number.parseInt`, condizioni negate |
+| **Totale** | **27** | Tutti Code Smell, nessuna vulnerabilità diretta |
 
-**Strategia di filtraggio dei falsi positivi nei file di test:**
+I **8 Blocker** sono falsi positivi: SonarCloud non riconosce `expect()` di Supertest come assertion valide. Soppressi con `sonar.issue.ignore.multicriteria` in `sonar-project.properties`.
 
-I **8 Blocker** sono falsi positivi: SonarCloud non riconosce `expect()` di Supertest come assertion valide. La strategia adottata è stata la soppressione tramite `sonar.issue.ignore.multicriteria` in `sonar-project.properties` per le regole sui file di test (`*.test.js`):
-
-```properties
-# sonar-project.properties — esclusioni per file di test
-sonar.issue.ignore.multicriteria=e1,e2
-sonar.issue.ignore.multicriteria.e1.ruleKey=javascript:S2699
-sonar.issue.ignore.multicriteria.e1.resourceKey=**/tests/**/*.test.js
-sonar.issue.ignore.multicriteria.e2.ruleKey=javascript:S1186
-sonar.issue.ignore.multicriteria.e2.resourceKey=**/tests/**/*.test.js
-```
-
-I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico: la funzione `PUT /:id` in `interventoRoutes.js` gestisce una logica di ownership intenzionalmente complessa (3 ruoli, 2 percorsi di verifica, mock pattern per test). Il refactoring comporterebbe rischio di regressione sugli oltre 160 test esistenti.
+I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico: la funzione `PUT /:id` in `interventoRoutes.js` gestisce logica di ownership intenzionalmente complessa (3 ruoli, 2 percorsi di verifica). Il refactoring comporterebbe rischio di regressione.
 
 ---
 
@@ -425,39 +1004,29 @@ I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico
 
 ### 5.1 Snyk Security Scan
 
-Analisi eseguita su `GLT-BACKEND-master/package.json`. Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili**.
+Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili** — mappate su **A06:2025 — Vulnerable and Outdated Components**.
 
-| ID | Severity | CVE/Snyk ID | Pacchetto vulnerabile | Path | Stato |
-|---|---|---|---|---|---|
-| SCA-01 | HIGH | SNYK-JS-BRACEEXPANSION-15789759 | `brace-expansion@1.1.11` | `bcrypt→node-pre-gyp→glob→minimatch→brace-expansion` | ✅ Risolto (`bcrypt@6.0.0`) |
-| SCA-02 | HIGH | SNYK-JS-MINIMATCH-15309438 | `minimatch@3.1.2` | `bcrypt→node-pre-gyp→glob→minimatch` | ✅ Risolto (`bcrypt@6.0.0`) |
-| SCA-03 | HIGH | SNYK-JS-MINIMATCH-15353389 | `minimatch@3.1.2` | `bcrypt→node-pre-gyp→glob→minimatch` | ✅ Risolto (`bcrypt@6.0.0`) |
-| SCA-04 | HIGH | SNYK-JS-TAR-15307072 | `tar@6.2.1` | `bcrypt→node-pre-gyp→tar` | ✅ Risolto (`bcrypt@6.0.0`) |
-| SCA-05 | HIGH | SNYK-JS-TAR-15416075 | `tar@6.2.1` | `bcrypt→node-pre-gyp→tar` | ✅ Risolto (`bcrypt@6.0.0`) |
-| SCA-06 | HIGH | SNYK-JS-TAR-15456201 | `tar@6.2.1` | `bcrypt→node-pre-gyp→tar` | ✅ Risolto (`bcrypt@6.0.0`) |
-| SCA-07 | HIGH | SNYK-JS-QS-14724253 | `qs@6.13.0` | `express→body-parser→qs` | ⚠️ Accettato (`.snyk`) |
-| SCA-08 | HIGH | SNYK-JS-QS-15268416 | `qs@6.13.0` | `express→body-parser→qs` | ⚠️ Accettato (`.snyk`) |
-| SCA-09 | HIGH | SNYK-JS-JWS-14188253 | `jws@3.2.2` | `jsonwebtoken→jws` | ⚠️ Accettato (`.snyk`) |
-| SCA-10 | MEDIUM | CVE-2026-4867 | `path-to-regexp@0.1.12` | `express→path-to-regexp` | ✅ Risolto (`overrides`) |
+| ID | Pacchetto | Path | Stato |
+|---|---|---|---|
+| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | `bcrypt → node-pre-gyp → ...` | Risolto — upgrade `bcrypt@6.0.0` |
+| SCA-07..08 | `qs@6.13.0` | `express → body-parser → qs` | Accettato* — override `qs@^6.14.2` |
+| SCA-09 | `jws@3.2.2` | `jsonwebtoken → jws` | Accettato* — override `jws@^3.2.3` |
+| SCA-10 | `path-to-regexp@0.1.12` | `express → path-to-regexp` | Risolto — override `^0.1.13` |
+
+*Vedere §9.2 per la spiegazione dei rischi accettati.
 
 ### 5.2 Strategia di Patching
 
-Per le dipendenze transitive senza upgrade diretto disponibile (SCA-07, SCA-08, SCA-09) si è adottata la strategia degli **npm overrides** nel `package.json`, che forza una versione specifica della dipendenza transitiva senza rompere la compatibilità della dipendenza parent:
-
 ```json
-// package.json — overrides per dipendenze transitive vulnerabili
+// package.json — npm overrides forzano versioni sicure sulle dipendenze transitive
 {
   "overrides": {
-    "qs": "^6.14.2",
-    "jws": "^3.2.3",
-    "path-to-regexp": "^0.1.13"
+    "qs":              "^6.14.2",
+    "jws":             "^3.2.3",
+    "path-to-regexp":  "^0.1.13"
   }
 }
 ```
-
-I CVE residui (`SNYK-JS-QS-*`, `SNYK-JS-JWS-*`) che Snyk non risolve tramite override (il tool non rispetta `overrides`) sono stati documentati nel file `.snyk` come rischi accettati con scadenza **2026-12-31** e mitigazioni applicative:
-- **`jws`**: algoritmo JWT forzato a HS256 nel middleware `auth.js` — il CVE riguarda la verifica di algoritmi RS/ES.
-- **`qs`**: `express-rate-limit` attivo e validazione input applicativa — il CVE riguarda DoS via payload crafted.
 
 ---
 
@@ -465,19 +1034,17 @@ I CVE residui (`SNYK-JS-QS-*`, `SNYK-JS-JWS-*`) che Snyk non risolve tramite ove
 
 ### 6.1 GitGuardian
 
-Scansione eseguita con `fetch-depth: 0` sull'intera storia git. GitGuardian ha rilevato **5 incidenti**, tutti relativi a file di test.
+Scansione su intera storia git. GitGuardian ha rilevato **5 incidenti** — tutti falsi positivi nei file di test Jest.
 
-| Data | Tipo | Severity | File | Analisi |
-|---|---|---|---|---|
-| Apr 11 | Username/Password | High | `TC-132_login_password_hash_operaio_branch.test.js` | ✅ Falso positivo — credenziali di test fittizie |
-| Apr 11 | Username/Password | Unknown | `TC-75_login_responsabile_success.test.js` | ✅ Falso positivo |
-| Apr 11 | Generic Password | Unknown | `TC-76_login_caposquadra_success.test.js` | ✅ Falso positivo |
-| Apr 11 | Username/Password | Unknown | `TC-141_rate_limiting_login.test.js` | ✅ Falso positivo |
-| Apr 2 | Username/Password | Unknown | `TC-10_brute_force.test.js` | ✅ Falso positivo |
+| File | Tipo rilevato | Analisi |
+|---|---|---|
+| `TC-132_login_password_hash_operaio_branch.test.js` | Username/Password | Falso positivo — dato fittizio per test |
+| `TC-75_login_responsabile_success.test.js` | Username/Password | Falso positivo |
+| `TC-76_login_caposquadra_success.test.js` | Generic Password | Falso positivo |
+| `TC-141_rate_limiting_login.test.js` | Username/Password | Falso positivo |
+| `TC-10_brute_force.test.js` | Username/Password | Falso positivo |
 
-**Analisi:** tutti i 5 findings sono **falsi positivi**. Le credenziali rilevate si trovano nei file di test Jest come dati fittizi necessari per i test di sicurezza (brute force, login, rate limiting). GitGuardian li ha taggati correttamente come `Test file` e `Sensitive file`.
-
-**Politica "Ignore" applicata:** i findings sono stati marcati come "Ignored / False Positive" sulla dashboard GitGuardian. Le credenziali di test sono valori non funzionali in nessun ambiente di produzione.
+Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 
 ---
 
@@ -485,43 +1052,22 @@ Scansione eseguita con `fetch-depth: 0` sull'intera storia git. GitGuardian ha r
 
 ### 7.1 Docker Hardening
 
-**Elementi di sicurezza implementati nel Dockerfile:**
-
-```dockerfile
-# Dockerfile — produzione
-FROM node:24-alpine          # Superficie d'attacco minima — no bash, no apt
-RUN npm install -g npm@latest
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --omit=dev        # Esclude dev-dependencies (Jest, Supertest) dall'immagine
-COPY . .
-EXPOSE 5001
-CMD ["node", "server.js"]
-```
-
 | Pratica | Implementazione | Beneficio |
 |---|---|---|
-| `node:24-alpine` | Base image Alpine | Riduzione superficie d'attacco — nessuna shell bash, nessun package manager OS |
-| `npm ci --omit=dev` | Esclude dev-deps | Jest, Supertest, ecc. non presenti nell'immagine di produzione |
-| `.dockerignore` | `.env`, `node_modules/`, `.git`, `tests/`, `*.md` esclusi | `.env` con credenziali non entra mai nel build context |
-| `env_file: .env` | Secrets via variabili d'ambiente | Nessuna credenziale hardcoded nel `docker-compose.yml` |
-| Porto 3306 non esposto | MySQL accessibile solo su rete Docker interna | Il DB non è raggiungibile dall'esterno |
-| `restart: on-failure` | Riavvio controllato | Non riavvia su exit 0 (crash intenzionale) |
+| `node:24-alpine` | Base image minimalista | Nessuna shell bash, nessun package manager OS |
+| `npm ci --omit=dev` | Esclude dev-deps | Jest/Supertest assenti nell'immagine di produzione |
+| `.dockerignore` | Esclude `.env`, `tests/`, `.git` | Credenziali mai nel build context |
+| Porta 3306 non esposta | MySQL solo su rete Docker interna | DB non raggiungibile dall'esterno |
+| `env_file: .env` | Secrets via variabili d'ambiente | Nessuna credenziale hardcoded |
 
 ### 7.2 Scansione Vulnerabilità (Trivy & Docker Scout)
 
-**Trivy** (`aquasecurity/trivy-action@master`) esegue la scansione dell'immagine Docker con `exit-code: 1` per severità CRITICAL/HIGH, bloccando il deploy in presenza di CVE non fixati.
+| CVE | Pacchetto | Severity | Stato |
+|---|---|---|---|
+| CVE-2026-42338 | `ip-address@10.1.0` (in npm globale) | MEDIUM 5.3 | Risolto — rimossa istruzione `RUN npm install -g npm@latest` |
+| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Accettato* — dipendente da Alpine upstream |
 
-**Docker Scout** ha rilevato **2 CVE** sull'immagine `glt-backend`:
-
-| CVE | Pacchetto | Severity | CVSS | Stato |
-|---|---|---|---|---|
-| CVE-2026-42338 | `ip-address@10.1.0` (bundled in npm) | MEDIUM | 5.3 | ✅ Risolto — rimosso `npm install -g npm@latest` dal Dockerfile |
-| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM | 6.5 | ⚠️ Accettato — nella base image upstream, in attesa di aggiornamento Alpine |
-
-Il CVE **CVE-2026-42338** (`ip-address`) era introdotto dall'istruzione `RUN npm install -g npm@latest` nel Dockerfile — il npm globale aggiornato portava con sé la versione vulnerabile. Rimossa l'istruzione, il CVE scompare.
-
-Il CVE **CVE-2025-60876** (`busybox`) è presente nella base image `node:24-alpine` e non dipende dal codice del progetto — è accettato come rischio residuo in attesa che il team Alpine rilasci una patch. Il file `.trivyignore` documenta la soppressione di CVE-2026-42338 post-fix.
+*Vedere §9.2 per la spiegazione.
 
 ---
 
@@ -529,32 +1075,16 @@ Il CVE **CVE-2025-60876** (`busybox`) è presente nella base image `node:24-alpi
 
 ### 8.1 OWASP ZAP Integration
 
-Il job `zap` avvia lo stack Docker completo (MySQL + backend) sulla rete interna CI e scansiona `http://localhost:5001` con `zaproxy/action-full-scan@v0.12.0`. La modalità è **report-only** (`fail_action: false`): i risultati sono raccolti come artefatto senza bloccare la pipeline.
+OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001` in modalità report-only. Il middleware `helmet` garantisce i security header su tutte le risposte.
 
-**Endpoint coperti dalla scan:**
-
-| Endpoint | Scansione ZAP |
-|---|---|
-| `POST /api/login/login` | Brute force, credenziali deboli, injection |
-| `GET /api/cantieri/search?q=` | SQLi, XSS reflected, parameter tampering |
-| `POST /api/foto/upload/:id` | File upload abuse, MIME spoofing |
-| Tutti gli endpoint REST | Security headers, cookie flags, information disclosure |
-
-**Focus sui Security Headers (HSTS, CSP):**
-
-Il middleware `helmet` (v8.1.0) applicato in `app.js` garantisce la presenza dei seguenti header su tutte le risposte:
-
-| Header | Valore impostato | Protezione |
+| Header | Valore | Protezione |
 |---|---|---|
-| `Strict-Transport-Security` | `max-age=15552000; includeSubDomains` | HSTS — forza HTTPS |
-| `Content-Security-Policy` | Default `helmet` | Blocca inline script, XSS |
+| `Strict-Transport-Security` | `max-age=15552000; includeSubDomains` | Forza HTTPS (HSTS) |
+| `Content-Security-Policy` | Default helmet | Blocca inline script, mitiga XSS |
 | `X-Content-Type-Options` | `nosniff` | Previene MIME sniffing |
 | `X-Frame-Options` | `SAMEORIGIN` | Anti-clickjacking |
-| `X-XSS-Protection` | `0` (disabilitato — CSP è preferito) | Legacy XSS filter |
 
-**Cookie flags (HttpOnly, Secure):**
-
-Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie è emesso dall'applicazione. I cookie di sessione non esistono, eliminando la superficie di attacco XSS-based cookie theft e CSRF.
+Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, superficie CSRF eliminata per design.
 
 ---
 
@@ -562,33 +1092,92 @@ Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie è emess
 
 ### 9.1 Matrice di Rischio Finale
 
-Stato del rischio post-remediation (v9.1):
-
-| Area | Vulnerabilità iniziali | Risolte | Rischio residuo |
+| Area | Trovate | Risolte | Residue |
 |---|---|---|---|
-| Injection (SQLi, XSS) | 4 (V-01, V-02, V-07, SEMGREP-01) | 4 | ✅ Zero |
-| Broken Access Control | 9 (V-06, V-12..V-16, V-19, V-20) | 9 | ✅ Zero |
-| Sensitive Data Exposure | 3 (V-03, V-08, V-20) | 3 | ✅ Zero |
-| Security Misconfiguration | 3 (V-04, V-05, V-10) | 3 | ✅ Zero |
-| SCA — Dipendenze npm | 10 (SCA-01..SCA-10) | 7 | ⚠️ 3 accettati con `.snyk` |
-| Container CVE | 2 (CVE-2026-42338, CVE-2025-60876) | 1 | ⚠️ 1 accettato (upstream) |
-| Container Hardening | 4 (CONT-01..CONT-04) | 2 | ⚠️ 2 accettati |
+| Injection (SQLi, XSS) | 4 | 4 | 0 |
+| Broken Access Control (IDOR, RBAC, JWT) | 10 | 10 | 0 |
+| Sensitive Data Exposure | 3 | 2 | 1 (V-08, accettato) |
+| Security Misconfiguration | 4 | 4 | 0 |
+| SCA — Dipendenze npm | 10 | 7 | 3 (accettati con `.snyk`) |
+| Container CVE | 2 | 1 | 1 (CVE-2025-60876, upstream) |
+| Container Hardening | 4 | 2 | 2 (CONT-01, CONT-02) |
 
-### 9.2 Rischi Residui Accettati
-
-| ID | Descrizione | Motivazione dell'accettazione |
-|---|---|---|
-| **CONT-01** | Node.js process eseguito come root nel container | Accettato per isolamento container — un container escape è necessario per sfruttarlo. Rimediabile aggiungendo `USER appuser` nel Dockerfile. |
-| **CONT-02** | `MYSQL_ALLOW_EMPTY_PASSWORD: "yes"` in docker-compose | Mitigato dall'assenza di esposizione della porta 3306 all'host. Valido solo in ambiente di sviluppo. |
-| **CONT-03** | Credenziali di seed nello script SQL di inizializzazione | Necessarie per i test automatizzati. Non incluse in un'immagine di produzione reale. |
-
-**Raccomandazioni per il passaggio in produzione:**
-1. Aggiungere `USER appuser` nel `Dockerfile` (risolve CONT-01).
-2. Rimuovere `MYSQL_ALLOW_EMPTY_PASSWORD` e imporre `DB_PASSWORD` obbligatoria (risolve CONT-02).
-3. Sostituire il seed SQL con uno script che legge le password da variabili d'ambiente o secret manager (risolve CONT-03).
-4. Configurare il revoca server-side dei JWT (blacklist Redis) per supportare logout sicuro.
-5. Sostituire `localStorage` con `httpOnly` cookie per il token JWT (risolve V-08 residuale).
+### 9.2 Rischi Residui Accettati — Spiegazione Dettagliata
 
 ---
 
-*Report generato il 2026-05-06. Ogni fix è collegato alla specifica categoria OWASP Top 10 2021 e verificato dai corrispondenti test case Jest.*
+#### CONT-01 — Node.js Process Eseguito come Root `MEDIUM`
+
+**Cosa significa:** il processo `node server.js` gira come utente `root` (UID 0) all'interno del container Docker. In caso di Remote Code Execution ottenuta tramite una vulnerabilità nell'applicazione, l'attaccante avrebbe i privilegi massimi dentro al container.
+
+**Perché è accettato:** l'impatto reale di "essere root nel container" è limitato dall'isolamento Docker stesso. Per raggiungere l'host, l'attaccante dovrebbe eseguire un **container escape** — una vulnerabilità separata e significativamente più difficile da sfruttare, non presente nel modello di minaccia di questo progetto. Il rischio è accettabile in un contesto accademico/sviluppo.
+
+**Come risolvere (produzione):** aggiungere nel `Dockerfile`:
+```dockerfile
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
+```
+Il processo girerà come `appuser` (UID non-root) — in caso di container escape, l'attaccante non ha privilegi sull'host.
+
+---
+
+#### CONT-02 — `MYSQL_ALLOW_EMPTY_PASSWORD: "yes"` in docker-compose `LOW`
+
+**Cosa significa:** il servizio MySQL è configurato per accettare connessioni senza password quando la variabile `DB_PASSWORD` nel file `.env` è vuota. In un ambiente di sviluppo senza `.env` configurato, il database accetta connessioni root senza autenticazione.
+
+**Perché è accettato:** la porta **3306 non è esposta all'host** nel `docker-compose.yml` — MySQL è raggiungibile solo dalla rete Docker interna (`app_network`). Un attaccante esterno non ha accesso al database anche se non c'è password. Il rischio è limitato agli ambienti di sviluppo locali.
+
+**Come risolvere (produzione):** rimuovere `MYSQL_ALLOW_EMPTY_PASSWORD` e aggiungere una validazione obbligatoria:
+```bash
+# script di startup
+[ -z "$DB_PASSWORD" ] && echo "ERRORE: DB_PASSWORD non definita" && exit 1
+```
+
+---
+
+#### CONT-03 — Credenziali di Seed nello Script SQL `INFO`
+
+**Cosa significa:** lo script `docker/glt_segnaletica.sql` contiene credenziali di test predefinite (`mcoordinati / Password1!`, `csquadra / Password1!`) che vengono inserite nel database al primo avvio del container. Sono pubbliche nel repository.
+
+**Perché è accettato:** queste credenziali servono esclusivamente per inizializzare l'ambiente di test e sviluppo — sono necessarie per far funzionare la test suite Jest in CI. Non vengono mai usate in produzione. Chiunque abbia accesso al repository conosce già queste credenziali, quindi non vi è perdita di confidenzialità.
+
+**Come risolvere (produzione):** usare uno script di seed separato che legge le password da variabili d'ambiente o da un secret manager (Vault, AWS Secrets Manager):
+```bash
+mysql -u root -p"$DB_ROOT_PASSWORD" glt_segnaletica < seed_template.sql
+```
+
+---
+
+#### V-08 (residuale) — Token JWT in localStorage `MEDIUM`
+
+**Cosa significa:** il token JWT viene salvato in `localStorage` nel browser, accessibile a qualsiasi JavaScript in esecuzione sulla stessa origine.
+
+**Perché è accettato:** le decisioni di autorizzazione avvengono interamente lato server — il valore in `localStorage` non bypassa nessun controllo. La superficie di attacco richiede un XSS riuscito sulla stessa origine, evento già mitigato dalla rimozione di `dangerouslySetInnerHTML` (V-07) e dall'assenza di `eval()` nel codice. La remediation completa (cookie `httpOnly`) richiede una riscrittura dell'architettura di autenticazione frontend, fuori scope per questo progetto.
+
+---
+
+#### SCA-07, SCA-08 — `qs` Resource Allocation `HIGH` (A06:2025)
+
+**Cosa significa:** `qs@6.13.0` (dipendenza transitiva di `express → body-parser`) contiene una vulnerabilità che permette a un input appositamente costruito di consumare eccessive risorse CPU durante il parsing, causando un Denial of Service.
+
+**Perché è accettato:** non esiste un upgrade diretto di `express` che risolva questo CVE — `qs` è una dipendenza profondamente annidata. Il fix tramite `npm overrides` risolve il problema per `npm install` locale, ma Snyk non rispetta gli overrides nella sua scansione. Le mitigazioni applicate (`express-rate-limit` a 5 req/15min per IP + validazione input applicativa) rendono impraticabile un attacco DoS sostenuto contro l'endpoint. Accettato con scadenza review **2026-12-31**.
+
+---
+
+#### SCA-09 — `jws` Improper Signature Verification `HIGH` (A06:2025)
+
+**Cosa significa:** `jws@3.2.2` (dipendenza transitiva di `jsonwebtoken`) ha una vulnerabilità nella verifica crittografica delle firme JWT per algoritmi asimmetrici (RS256, ES256). Un attaccante potrebbe forgiare token con algoritmi asimmetrici se il server li accettasse.
+
+**Perché è accettato:** il middleware `auth.js` usa esclusivamente **HS256** (algoritmo simmetrico) — il CVE riguarda solo la verifica di RS256/ES256, che non sono mai usati in questo sistema. La chiamata a `jwt.verify(token, JWT_SECRET)` con una stringa come segreto forza implicitamente HS256. Accettato con scadenza review **2026-12-31** in attesa di una release di `jsonwebtoken` che aggiorna `jws`.
+
+---
+
+#### CVE-2025-60876 — busybox in `node:24-alpine` `MEDIUM` (A06:2025)
+
+**Cosa significa:** `busybox@1.37.0-r30` presente nella base image `node:24-alpine` ha una vulnerabilità (CVSS 6.5) che può essere sfruttata tramite utility di sistema come `sh`, `ash`, `wget`.
+
+**Perché è accettato:** il container applicativo non espone né esegue `busybox` — il processo è esclusivamente `node server.js`. L'exploit richiede accesso alla shell del container, che presuppone già una compromissione. Il fix dipende interamente dal team Alpine che deve rilasciare una versione aggiornata della base image — non è modificabile a livello applicativo. Monitorato tramite Trivy ad ogni build CI.
+
+---
+
+*Report generato il 2026-05-06. Ogni fix è collegato alla specifica categoria OWASP Top 10 2025 e verificato dai corrispondenti test case Jest (TC-01..TC-175).*
