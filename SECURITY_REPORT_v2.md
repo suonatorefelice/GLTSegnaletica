@@ -179,23 +179,23 @@ Nella **seconda fase (TC-75..TC-125)** i test cambiano natura: non cercano vulne
 
 Nella **terza fase (TC-126..TC-175)** i test approfondiscono attacchi avanzati che richiedevano analisi più specialistica: attacchi specifici al JWT (alg:none, key confusion, kid injection), SQL injection su endpoint secondari, IDOR cross-cantiere, sicurezza dell'upload dei file (path traversal, MIME spoofing, file polyglot), edge case di business logic e data exposure avanzata su badge, debug endpoint e operai.
 
-| TC range | Fase | Tipo di verifica | OWASP 2025 |
-|---|---|---|---|
-| TC-01..TC-17 | 1 — Security | Injection e autenticazione: SQLi su login e ricerca, JWT edge cases | A03, A01 |
-| TC-18..TC-44 | 1 — Security | Access control generale: debug endpoint, IDOR, CORS, rate limit, mass assignment | A01, A05, A07 |
-| TC-45..TC-53 | 1 — Security | RBAC per ruolo: cantieri, interventi, operaio, privilege escalation | A01 |
-| TC-54..TC-74 | 1 — Security | Route minori: foto, badge, dashboard, app hardening, error handler | A01, A04, A05 |
-| TC-75..TC-85 | 2 — Funzionale | Happy path: login, CRUD cantieri/interventi, dashboard, operai | — |
-| TC-86..TC-95 | 2 — Funzionale | Input validation: campi obbligatori, date, numeri, enum, booleani | A03 |
-| TC-96..TC-105 | 2 — Funzionale | Edge case: risultati vuoti, 404, boundary date, overflow, concorrenza | A05 |
-| TC-106..TC-110 | 2 — Funzionale | Performance: N+1 queries, connection pool, large result set, timeout | — |
-| TC-111..TC-120 | 2 — Funzionale | Integrazione API: contratti JSON, error handling 400/401/403/404 | — |
-| TC-121..TC-125 | 2 — Funzionale | Regressione post-fix: SQLi, RBAC, timing, JWT expiry, logout | — |
-| TC-126..TC-135 | 3 — Avanzata | JWT attacks (alg:none, key confusion, kid injection), SQLi avanzato, CORS | A02, A03 |
-| TC-136..TC-145 | 3 — Avanzata | Access control granulare per ruolo, mass assignment su Responsabile | A01, A04 |
-| TC-146..TC-155 | 3 — Avanzata | File upload: path traversal, double extension, polyglot, MIME spoofing | A04 |
-| TC-156..TC-165 | 3 — Avanzata | Business logic: cascade delete, workflow stato, token reuse, security headers | A01, A05 |
-| TC-166..TC-175 | 3 — Avanzata | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
+| Gruppo | TC range | Fase | Tipo di verifica | OWASP 2025 |
+|---|---|---|---|---|
+| A | TC-01..TC-17 | 1 — Security | Injection e autenticazione: SQLi su login e ricerca, JWT edge cases | A03, A01 |
+| B | TC-18..TC-44 | 1 — Security | Access control generale: debug endpoint, IDOR, CORS, rate limit, mass assignment | A01, A05, A07 |
+| C | TC-45..TC-53 | 1 — Security | RBAC per ruolo: cantieri, interventi, operaio, privilege escalation | A01 |
+| D | TC-54..TC-74 | 1 — Security | Route minori: foto, badge, dashboard, app hardening, error handler | A01, A04, A05 |
+| E | TC-75..TC-85 | 2 — Funzionale | Happy path: login, CRUD cantieri/interventi, dashboard, operai | — |
+| F | TC-86..TC-95 | 2 — Funzionale | Input validation: campi obbligatori, date, numeri, enum, booleani | A03 |
+| G | TC-96..TC-105 | 2 — Funzionale | Edge case: risultati vuoti, 404, boundary date, overflow, concorrenza | A05 |
+| H | TC-106..TC-110 | 2 — Funzionale | Performance: N+1 queries, connection pool, large result set, timeout | — |
+| I | TC-111..TC-120 | 2 — Funzionale | Integrazione API: contratti JSON, error handling 400/401/403/404 | — |
+| J | TC-121..TC-125 | 2 — Funzionale | Regressione post-fix: SQLi, RBAC, timing, JWT expiry, logout | — |
+| K | TC-126..TC-135 | 3 — Avanzata | JWT attacks (alg:none, key confusion, kid injection), SQLi avanzato, CORS | A02, A03 |
+| L | TC-136..TC-145 | 3 — Avanzata | Access control granulare per ruolo, mass assignment su Responsabile | A01, A04 |
+| M | TC-146..TC-155 | 3 — Avanzata | File upload: path traversal, double extension, polyglot, MIME spoofing | A04 |
+| N | TC-156..TC-165 | 3 — Avanzata | Business logic: cascade delete, workflow stato, token reuse, security headers | A01, A05 |
+| O | TC-166..TC-175 | 3 — Avanzata | Data exposure: badge IDOR, debug env, SELECT * operai, JWT claims extra | A02, A03 |
 
 ### 3.2 Vulnerability Findings (V-01..V-20) — Tabella Riepilogativa
 
