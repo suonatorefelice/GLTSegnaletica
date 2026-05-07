@@ -45,7 +45,7 @@ L'architettura è **3-tier**: React SPA (frontend) → Express REST API (backend
 
 | Tecnologia | Versione | Scopo |
 |---|---|---|
-| Node.js / Express | 20.x / 4.22.0 | Backend REST API & Business Logic |
+| Node.js / Express | 24.x / 4.22.0 | Backend REST API & Business Logic |
 | JWT (`jsonwebtoken`) | 9.0.2 | Autenticazione Stateless (HS256) |
 | `bcryptjs` | 2.4.3 | Hashing password (cost factor default) |
 | `helmet` | 8.1.0 | Security Headers (CSP, X-Frame-Options, HSTS) |
@@ -1020,7 +1020,7 @@ Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm 
 
 | ID | Pacchetto vulnerabile | Versione iniziale | Path | Fix applicato | Snyk post-fix |
 |---|---|---|---|---|---|
-| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` | `bcrypt → node-pre-gyp → ...` | Upgrade diretto `bcrypt@5.1.1` → `6.0.0` | Non segnala |
+| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade `bcrypt@5.1.1` → `6.0.0`. Nota: il codice applicativo usa `bcryptjs` (pure JS) per l'hashing delle password — `bcrypt` (nativo) è presente in `package.json` ma non richiamato dal sorgente; l'upgrade è necessario per eliminare le CVE nelle sue dipendenze transitive | Non segnala |
 | SCA-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` → installa `6.15.1` | Non segnala |
 | SCA-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` → installa `3.2.3` | Non segnala |
 | SCA-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` → installa `0.1.13` | Non segnala |
@@ -1063,7 +1063,7 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 | Pratica | Implementazione | Beneficio |
 |---|---|---|
 | `node:24-alpine` | Base image minimalista | Nessuna shell bash, nessun package manager OS |
-| `npm ci --omit=dev` | Esclude dev-deps | Jest/Supertest assenti nell'immagine di produzione |
+| `npm ci --omit=dev --ignore-scripts` | Esclude dev-deps, blocca script post-install | Jest/Supertest assenti; nessun script arbitrario eseguito durante l'install |
 | `.dockerignore` | Esclude `.env`, `tests/`, `.git` | Credenziali mai nel build context |
 | Porta 3306 non esposta | MySQL solo su rete Docker interna | DB non raggiungibile dall'esterno |
 | `env_file: .env` | Secrets via variabili d'ambiente | Nessuna credenziale hardcoded |
@@ -1072,7 +1072,7 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 
 | CVE | Pacchetto | Severity | Causa | Azione | Trivy post-fix |
 |---|---|---|---|---|---|
-| CVE-2026-42338 | `ip-address@10.1.0` (interno a npm) | MEDIUM 5.3 | `RUN npm install -g npm@latest` nel Dockerfile installava una versione di npm aggiornata che portava `ip-address@10.1.0` vulnerabile | Rimossa l'istruzione: il progetto usa il npm già incluso in `node:24-alpine`, senza installare npm globale. `ip-address` rimane presente internamente a npm ma non è esposto a input utente né raggiungibile dal codice — ignorato in Trivy con `.trivyignore` documentato | Non segnala |
+| CVE-2026-42338 | `ip-address@10.1.0` (interno a npm) | MEDIUM 5.3 | `RUN npm install -g npm@latest` nel Dockerfile (presente) porta `ip-address@10.1.0` vulnerabile. `ip-address` è usato solo internamente da npm, non è esposto a input utente né raggiungibile dal codice applicativo | Nessuna azione sul codice: la libreria non è raggiungibile dall'applicazione. Ignorato in Trivy tramite `.trivyignore` documentato — da rimuovere quando `node:24-alpine` includerà npm con `ip-address >= 10.1.1` | Non segnala (trivyignore) |
 | CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Presente nella base image Alpine, non nel codice del progetto | Nessuna azione possibile: il fix dipende da Alpine upstream che rilasci una versione aggiornata di `busybox`. Il processo nel container è esclusivamente `node server.js` — `busybox` non viene mai eseguito | Segnala — accettato (vedere §8.2) |
 
 ---
