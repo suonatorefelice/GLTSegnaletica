@@ -1001,12 +1001,14 @@ I **8 Blocker** sono falsi positivi: SonarCloud non riconosce `expect()` di Supe
 
 I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico: la funzione `PUT /:id` in `interventoRoutes.js` gestisce logica di ownership intenzionalmente complessa (3 ruoli, 2 percorsi di verifica). Il refactoring comporterebbe rischio di regressione.
 
-**Security Hotspot / Issue accettati:**
+**Security Hotspot — cosa sono:**
+Un Security Hotspot in SonarCloud non è una vulnerabilità confermata, ma un pattern di codice che *potrebbe* essere problematico e richiede revisione manuale. Dopo la revisione, l'esito può essere "Risolto" (il codice è già sicuro) oppure "Accettato" (il rischio è noto e mitigato in altro modo).
 
-| ID | File | Tipo | Severità | Descrizione | Decisione |
-|---|---|---|---|---|---|
-| SONAR-H1 | `Dockerfile` | Security Hotspot (former) | Medium | Omissione di `--ignore-scripts` in `npm ci` può consentire esecuzione di shell script durante l'install | Accettato — `npm ci --omit=dev --ignore-scripts` già presente nel Dockerfile; il flag è già applicato |
-| SONAR-H2 | `package.json` | Major / Security | Medium | Dipendenze senza versione bloccata (`^` semver range) — sensibile alla sicurezza | Accettato — le versioni transitive critiche sono bloccate tramite `npm overrides`; il lock file (`package-lock.json`) garantisce riproducibilità |
+**SONAR-H1 — `Dockerfile`: assenza di `--ignore-scripts` → Risolto**
+SonarCloud segnalava che `npm ci` senza `--ignore-scripts` permette l'esecuzione di script arbitrari dei pacchetti durante l'install (ad es. script `postinstall` malevoli). Dopo la revisione: il flag `--ignore-scripts` è già presente nel Dockerfile (`npm ci --omit=dev --ignore-scripts`). Il finding è stato marcato come *former-hotspot* — cioè il problema non esiste, SonarCloud ha già aggiornato la classificazione.
+
+**SONAR-H2 — `package.json`: versioni non bloccate (`^` semver) → Accettato**
+SonarCloud segnala che usare `^1.2.3` invece di `1.2.3` esatto nelle dipendenze è sensibile alla sicurezza: un aggiornamento automatico potrebbe portare una versione malevola. In questo progetto il rischio è mitigato da due meccanismi: il `package-lock.json` blocca le versioni esatte risolte ad ogni install, e le dipendenze transitive critiche sono fissate tramite `npm overrides`. Accettato — non è modificabile senza un impatto rilevante sulla manutenibilità del progetto.
 
 ### 4.3 Snyk
 
