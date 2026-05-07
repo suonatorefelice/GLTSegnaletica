@@ -232,7 +232,9 @@ Il criterio di suddivisione è il **tipo di rischio o comportamento verificato**
 | **V-19** | CRITICAL | A01 — Broken Access Control | CWE-306 | Missing authentication globale su tutti gli endpoint | Risolto | TC-05, TC-20, TC-33, TC-52, TC-115 |
 | **V-20** | HIGH | A02 — Cryptographic Failures | CWE-200 | `SELECT *` espone `password_hash` + IDOR su badge/operai/dashboard | Risolto | TC-21, TC-37, TC-53, TC-63, TC-67, TC-69, TC-166, TC-167, TC-169 |
 
-*V-08 accettato come rischio residuo — vedere §8.2 per la spiegazione dettagliata.
+**V-08 — Rischio accettato: Token JWT in `localStorage` `MEDIUM`**
+
+Il token JWT viene salvato in `localStorage` nel browser, accessibile a qualsiasi JavaScript in esecuzione sulla stessa origine. Le decisioni di autorizzazione avvengono interamente lato server — il valore in `localStorage` non bypassa nessun controllo. La superficie di attacco richiede un XSS riuscito sulla stessa origine, evento già mitigato dalla rimozione di `dangerouslySetInnerHTML` (V-07) e dall'assenza di `eval()` nel codice. La remediation completa (cookie `httpOnly`) richiede una riscrittura dell'architettura di autenticazione frontend, fuori scope per questo progetto.
 
 ### 3.3 Post-Fix Remediation — Dettaglio Tecnico (Prima / Dopo)
 
@@ -1068,12 +1070,33 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 | Porta 3306 non esposta | MySQL solo su rete Docker interna | DB non raggiungibile dall'esterno |
 | `env_file: .env` | Secrets via variabili d'ambiente | Nessuna credenziale hardcoded |
 
+**Rischi residui accettati — Container:**
+
+**CONT-01 — Node.js Process come Root `MEDIUM`**
+Il processo `node server.js` gira come `root` (UID 0) nel container. L'impatto reale è limitato dall'isolamento Docker: per raggiungere l'host servirebbe un container escape, vulnerabilità separata e significativamente più difficile, non nel modello di minaccia di questo progetto. Accettato in contesto accademico/sviluppo.
+Fix in produzione: aggiungere al `Dockerfile`:
+```dockerfile
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
+```
+
+**CONT-02 — `MYSQL_ALLOW_EMPTY_PASSWORD: "yes"` `LOW`**
+MySQL accetta connessioni senza password se `DB_PASSWORD` nel `.env` è vuota. La porta 3306 non è esposta all'host nel `docker-compose.yml` — MySQL è raggiungibile solo dalla rete Docker interna. Rischio limitato agli ambienti di sviluppo locali.
+Fix in produzione: rimuovere `MYSQL_ALLOW_EMPTY_PASSWORD` e validare obbligatoriamente la variabile al boot.
+
+**CONT-03 — Credenziali di Seed nello Script SQL `INFO`**
+Lo script `docker/glt_segnaletica.sql` contiene credenziali di test predefinite (`mcoordinati / Password1!`, `csquadra / Password1!`) inserite al primo avvio. Sono pubbliche nel repository. Accettato perché servono esclusivamente per la test suite Jest in CI e non vengono mai usate in produzione — chiunque abbia accesso al repository le conosce già.
+Fix in produzione: leggere le password da variabili d'ambiente o da un secret manager (Vault, AWS Secrets Manager).
+
 ### 6.2 Scansione Vulnerabilità (Trivy)
 
 | CVE | Pacchetto | Severity | Causa | Azione | Trivy post-fix |
 |---|---|---|---|---|---|
 | CVE-2026-42338 | `ip-address@10.1.0` (interno a npm) | MEDIUM 5.3 | `RUN npm install -g npm@latest` nel Dockerfile (presente) porta `ip-address@10.1.0` vulnerabile. `ip-address` è usato solo internamente da npm, non è esposto a input utente né raggiungibile dal codice applicativo | Nessuna azione sul codice: la libreria non è raggiungibile dall'applicazione. Ignorato in Trivy tramite `.trivyignore` documentato — da rimuovere quando `node:24-alpine` includerà npm con `ip-address >= 10.1.1` | Non segnala (trivyignore) |
-| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Presente nella base image Alpine, non nel codice del progetto | Nessuna azione possibile: il fix dipende da Alpine upstream che rilasci una versione aggiornata di `busybox`. Il processo nel container è esclusivamente `node server.js` — `busybox` non viene mai eseguito | Segnala — accettato (vedere §8.2) |
+| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Presente nella base image Alpine, non nel codice del progetto | Nessuna azione possibile: il fix dipende da Alpine upstream che rilasci una versione aggiornata di `busybox`. Il processo nel container è esclusivamente `node server.js` — `busybox` non viene mai eseguito | Segnala — accettato |
+
+**CVE-2025-60876 — Rischio accettato:**
+`busybox@1.37.0-r30` è presente nella base image `node:24-alpine` (CVSS 6.5). Il container non espone né esegue `busybox` — il processo è esclusivamente `node server.js`. L'exploit richiede accesso alla shell del container, che presuppone già una compromissione. Il fix dipende interamente dal team Alpine — non è modificabile a livello applicativo. Monitorato tramite Trivy ad ogni build CI.
 
 ---
 
@@ -1107,86 +1130,6 @@ Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, 
 | SCA — Dipendenze npm | 10 | 10 | 0 (override installa versione sicura; `.snyk` sopprime falsi positivi) |
 | Container CVE | 2 | 1 | 1 (CVE-2025-60876, upstream) |
 | Container Hardening | 4 | 2 | 2 (CONT-01, CONT-02) |
-
-### 8.2 Rischi Residui Accettati — Spiegazione Dettagliata
-
----
-
-#### CONT-01 — Node.js Process Eseguito come Root `MEDIUM`
-
-**Cosa significa:** il processo `node server.js` gira come utente `root` (UID 0) all'interno del container Docker. In caso di Remote Code Execution ottenuta tramite una vulnerabilità nell'applicazione, l'attaccante avrebbe i privilegi massimi dentro al container.
-
-**Perché è accettato:** l'impatto reale di "essere root nel container" è limitato dall'isolamento Docker stesso. Per raggiungere l'host, l'attaccante dovrebbe eseguire un **container escape** — una vulnerabilità separata e significativamente più difficile da sfruttare, non presente nel modello di minaccia di questo progetto. Il rischio è accettabile in un contesto accademico/sviluppo.
-
-**Come risolvere (produzione):** aggiungere nel `Dockerfile`:
-```dockerfile
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-USER appuser
-```
-Il processo girerà come `appuser` (UID non-root) — in caso di container escape, l'attaccante non ha privilegi sull'host.
-
----
-
-#### CONT-02 — `MYSQL_ALLOW_EMPTY_PASSWORD: "yes"` in docker-compose `LOW`
-
-**Cosa significa:** il servizio MySQL è configurato per accettare connessioni senza password quando la variabile `DB_PASSWORD` nel file `.env` è vuota. In un ambiente di sviluppo senza `.env` configurato, il database accetta connessioni root senza autenticazione.
-
-**Perché è accettato:** la porta **3306 non è esposta all'host** nel `docker-compose.yml` — MySQL è raggiungibile solo dalla rete Docker interna (`app_network`). Un attaccante esterno non ha accesso al database anche se non c'è password. Il rischio è limitato agli ambienti di sviluppo locali.
-
-**Come risolvere (produzione):** rimuovere `MYSQL_ALLOW_EMPTY_PASSWORD` e aggiungere una validazione obbligatoria:
-```bash
-# script di startup
-[ -z "$DB_PASSWORD" ] && echo "ERRORE: DB_PASSWORD non definita" && exit 1
-```
-
----
-
-#### CONT-03 — Credenziali di Seed nello Script SQL `INFO`
-
-**Cosa significa:** lo script `docker/glt_segnaletica.sql` contiene credenziali di test predefinite (`mcoordinati / Password1!`, `csquadra / Password1!`) che vengono inserite nel database al primo avvio del container. Sono pubbliche nel repository.
-
-**Perché è accettato:** queste credenziali servono esclusivamente per inizializzare l'ambiente di test e sviluppo — sono necessarie per far funzionare la test suite Jest in CI. Non vengono mai usate in produzione. Chiunque abbia accesso al repository conosce già queste credenziali, quindi non vi è perdita di confidenzialità.
-
-**Come risolvere (produzione):** usare uno script di seed separato che legge le password da variabili d'ambiente o da un secret manager (Vault, AWS Secrets Manager):
-```bash
-mysql -u root -p"$DB_ROOT_PASSWORD" glt_segnaletica < seed_template.sql
-```
-
----
-
-#### V-08 (residuale) — Token JWT in localStorage `MEDIUM`
-
-**Cosa significa:** il token JWT viene salvato in `localStorage` nel browser, accessibile a qualsiasi JavaScript in esecuzione sulla stessa origine.
-
-**Perché è accettato:** le decisioni di autorizzazione avvengono interamente lato server — il valore in `localStorage` non bypassa nessun controllo. La superficie di attacco richiede un XSS riuscito sulla stessa origine, evento già mitigato dalla rimozione di `dangerouslySetInnerHTML` (V-07) e dall'assenza di `eval()` nel codice. La remediation completa (cookie `httpOnly`) richiede una riscrittura dell'architettura di autenticazione frontend, fuori scope per questo progetto.
-
----
-
-#### SCA-07, SCA-08 — `qs` Resource Allocation `HIGH` (A06:2025)
-
-**Cosa significa:** `qs@6.13.0` (dipendenza transitiva di `express → body-parser`) contiene una vulnerabilità che permette a un input appositamente costruito di consumare eccessive risorse CPU durante il parsing, causando un Denial of Service.
-
-**Come è stato risolto:** l'override `"qs": "^6.14.2"` in `package.json` forza npm a installare `qs@6.14.2` in `node_modules` — la versione `6.13.0` non viene mai installata. La vulnerabilità è eliminata a runtime.
-
-**Perché Snyk segnala ancora:** Snyk esegue un'analisi statica dell'albero delle dipendenze dichiarato — legge che `express → body-parser → qs` e assume la versione di default, senza rispettare gli `overrides` di npm. Non è una reale vulnerabilità residua, ma un falso positivo dello scanner. Il file `.snyk` sopprime il finding documentando la mitigazione, con scadenza review **2026-12-31** (da rimuovere quando `express` aggiornerà `body-parser` a una versione che dichiara `qs@^6.14.x`).
-
----
-
-#### SCA-09 — `jws` Improper Signature Verification `HIGH` (A06:2025)
-
-**Cosa significa:** `jws@3.2.2` (dipendenza transitiva di `jsonwebtoken`) ha una vulnerabilità nella verifica crittografica delle firme JWT per algoritmi asimmetrici (RS256, ES256). Un attaccante potrebbe forgiare token con algoritmi asimmetrici se il server li accettasse.
-
-**Come è stato risolto:** l'override `"jws": "^3.2.3"` forza npm a installare `jws@3.2.3` — la versione `3.2.2` non viene mai installata. Inoltre il middleware `auth.js` usa esclusivamente **HS256** (algoritmo simmetrico): il CVE riguarda solo RS256/ES256, che non sono mai usati in questo sistema. Doppia mitigazione: versione sicura installata + algoritmo non vulnerabile in uso.
-
-**Perché Snyk segnala ancora:** stesso motivo di SCA-07/08 — limite dell'analisi statica che non interpreta gli overrides. Il file `.snyk` sopprime il finding con scadenza review **2026-12-31** (da rimuovere quando `jsonwebtoken` rilascerà una versione che aggiorna `jws` nella propria dipendenza dichiarata).
-
----
-
-#### CVE-2025-60876 — busybox in `node:24-alpine` `MEDIUM` (A06:2025)
-
-**Cosa significa:** `busybox@1.37.0-r30` presente nella base image `node:24-alpine` ha una vulnerabilità (CVSS 6.5) che può essere sfruttata tramite utility di sistema come `sh`, `ash`, `wget`.
-
-**Perché è accettato:** il container applicativo non espone né esegue `busybox` — il processo è esclusivamente `node server.js`. L'exploit richiede accesso alla shell del container, che presuppone già una compromissione. Il fix dipende interamente dal team Alpine che deve rilasciare una versione aggiornata della base image — non è modificabile a livello applicativo. Monitorato tramite Trivy ad ogni build CI.
 
 ---
 
