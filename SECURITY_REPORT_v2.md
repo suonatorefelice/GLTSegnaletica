@@ -1006,7 +1006,7 @@ I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico
 | SONAR-H1 | `Dockerfile` | Security Hotspot (former) | Medium | Omissione di `--ignore-scripts` in `npm ci` può consentire esecuzione di shell script durante l'install | Accettato — `npm ci --omit=dev --ignore-scripts` già presente nel Dockerfile; il flag è già applicato |
 | SONAR-H2 | `package.json` | Major / Security | Medium | Dipendenze senza versione bloccata (`^` semver range) — sensibile alla sicurezza | Accettato — le versioni transitive critiche sono bloccate tramite `npm overrides`; il lock file (`package-lock.json`) garantisce riproducibilità |
 
-### 4.3 Snyk — Software Composition Analysis
+### 4.3 Snyk
 
 Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili** — mappate su **A06:2025 — Vulnerable and Outdated Components**.
 
@@ -1016,12 +1016,12 @@ Le vulnerabilità SCA-07..10 riguardano pacchetti **transitivi** — cioè dipen
 
 Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm per questo scenario: dice a npm "indipendentemente da quello che dichiara il pacchetto padre, installa questa versione specifica". L'override funziona ed è verificabile dal `package-lock.json`: `node_modules/qs` è risolto a `6.15.1` (non `6.13.0`), `node_modules/jws` a `3.2.3` (non `3.2.2`), `node_modules/path-to-regexp` a `0.1.13` (non `0.1.12`). Le versioni vulnerabili non sono mai installate. Snyk legge il `package-lock.json` e vede le versioni reali installate — per questo post-fix non segnala più nulla. Il file `.snyk` rimane come salvaguardia documentata per eventuali scan che operassero solo su `package.json`.
 
-| ID | Pacchetto vulnerabile | Vers. iniziale | Path | Fix applicato | Vers. fissata | Snyk post-fix |
-|---|---|---|---|---|---|---|
-| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade diretto `bcrypt` | `bcrypt@6.0.0` | ✅ Non segnala |
-| SCA-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` | `qs@6.15.1` (risolto da lockfile) | ✅ Non segnala |
-| SCA-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` | `jws@3.2.3` | ✅ Non segnala |
-| SCA-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` | `0.1.13` | ✅ Non segnala |
+| ID | Pacchetto vulnerabile | Versione iniziale | Path | Fix applicato | Snyk post-fix |
+|---|---|---|---|---|---|
+| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` | `bcrypt → node-pre-gyp → ...` | Upgrade diretto `bcrypt@5.1.1` → `6.0.0` | Non segnala |
+| SCA-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` → installa `6.15.1` | Non segnala |
+| SCA-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` → installa `3.2.3` | Non segnala |
+| SCA-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` → installa `0.1.13` | Non segnala |
 
 ```json
 // package.json — npm overrides: forzano la versione sicura della dipendenza transitiva
