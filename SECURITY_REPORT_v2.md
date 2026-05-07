@@ -237,7 +237,7 @@ Coverage misurata da Jest con `--coverage` su tutti i 175 test case. Report in f
 | `routes/badgeRespRoutes.js` | 85.0% |
 | `routes/interventoRoutes.js` | 78.7% |
 
-Il file con coverage più bassa è `interventoRoutes.js` (78.7%) — gestisce la logica di ownership più complessa (3 ruoli, percorsi IDOR, mass assignment) e alcune diramazioni difensive di fallback risultano difficili da raggiungere con i mock del database.
+Il file con coverage più bassa è `interventoRoutes.js` (78.7%) — gestisce la logica di ownership più complessa e alcune diramazioni difensive di fallback risultano difficili da raggiungere con i mock del database.
 
 ### 3.2 Vulnerability Findings (V-01..V-20) — Tabella Riepilogativa
 
