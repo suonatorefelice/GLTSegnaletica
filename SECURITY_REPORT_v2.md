@@ -232,7 +232,7 @@ Il criterio di suddivisione è il **tipo di rischio o comportamento verificato**
 | **V-19** | CRITICAL | A01 — Broken Access Control | CWE-306 | Missing authentication globale su tutti gli endpoint | Risolto | TC-05, TC-20, TC-33, TC-52, TC-115 |
 | **V-20** | HIGH | A02 — Cryptographic Failures | CWE-200 | `SELECT *` espone `password_hash` + IDOR su badge/operai/dashboard | Risolto | TC-21, TC-37, TC-53, TC-63, TC-67, TC-69, TC-166, TC-167, TC-169 |
 
-*V-08 accettato come rischio residuo — vedere §9.2 per la spiegazione dettagliata.
+*V-08 accettato come rischio residuo — vedere §8.2 per la spiegazione dettagliata.
 
 ### 3.3 Post-Fix Remediation — Dettaglio Tecnico (Prima / Dopo)
 
@@ -957,7 +957,7 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 
 ---
 
-## 4. Fase 2: Analisi Statica — SAST (Job: `semgrep` & `sonarcloud`)
+## 4. Fase 2: Analisi Statica — SAST & SCA (Job: `semgrep`, `sonarcloud`, `sca`)
 
 ### 4.1 Semgrep (Vulnerability Pattern)
 
@@ -999,39 +999,34 @@ I **8 Blocker** sono falsi positivi: SonarCloud non riconosce `expect()` di Supe
 
 I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico: la funzione `PUT /:id` in `interventoRoutes.js` gestisce logica di ownership intenzionalmente complessa (3 ruoli, 2 percorsi di verifica). Il refactoring comporterebbe rischio di regressione.
 
----
-
-## 5. Fase 3: Analisi delle Dipendenze — SCA (Job: `sca`)
-
-### 5.1 Snyk Security Scan
+### 4.3 Snyk — Software Composition Analysis (SCA)
 
 Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili** — mappate su **A06:2025 — Vulnerable and Outdated Components**.
 
-| ID | Pacchetto | Path | Stato |
-|---|---|---|---|
-| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | `bcrypt → node-pre-gyp → ...` | Risolto — upgrade `bcrypt@6.0.0` |
-| SCA-07..08 | `qs@6.13.0` | `express → body-parser → qs` | Accettato* — override `qs@^6.14.2` |
-| SCA-09 | `jws@3.2.2` | `jsonwebtoken → jws` | Accettato* — override `jws@^3.2.3` |
-| SCA-10 | `path-to-regexp@0.1.12` | `express → path-to-regexp` | Risolto — override `^0.1.13` |
+**Distinzione fondamentale — upgrade diretto vs npm override:**
+Un `npm override` in `package.json` **non è un'accettazione del rischio**: forza npm a installare una versione specifica di una dipendenza transitiva, sostituendo fisicamente la versione vulnerabile in `node_modules`. La versione vulnerabile non viene mai installata. Il motivo per cui Snyk continua a segnalare SCA-07..09 è che Snyk analizza staticamente l'albero delle dipendenze dichiarato in `package.json` — non tiene conto degli overrides in fase di scan. Il file `.snyk` sopprime questi falsi positivi documentando la mitigazione applicata. Non si tratta di rischi accettati, ma di vulnerabilità eliminate a runtime con una limitazione dello strumento di scansione.
 
-*Vedere §9.2 per la spiegazione dei rischi accettati.
-
-### 5.2 Strategia di Patching
+| ID | Pacchetto vulnerabile | Vers. iniziale | Path | Fix applicato | Vers. fissata | Snyk post-fix |
+|---|---|---|---|---|---|---|
+| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade diretto `bcrypt` | `bcrypt@6.0.0` (porta dipendenze sicure) | ✅ Non segnala |
+| SCA-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` — versione sicura installata in `node_modules` | `qs@6.14.2` | ⚠️ Segnala ancora (limite statico) — ignorato con `.snyk` |
+| SCA-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` — versione sicura installata in `node_modules` | `jws@3.2.3` | ⚠️ Segnala ancora (limite statico) — ignorato con `.snyk` |
+| SCA-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` | `0.1.13` | ✅ Non segnala |
 
 ```json
-// package.json — npm overrides forzano versioni sicure sulle dipendenze transitive
+// package.json — npm overrides: forzano la versione sicura della dipendenza transitiva
 {
   "overrides": {
-    "qs":              "^6.14.2",
-    "jws":             "^3.2.3",
-    "path-to-regexp":  "^0.1.13"
+    "qs":             "^6.14.2",
+    "jws":            "^3.2.3",
+    "path-to-regexp": "^0.1.13"
   }
 }
 ```
 
 ---
 
-## 6. Fase 4: Secret Scanning (Job: `secrets`)
+## 5. Fase 3: Secret Scanning (Job: `secrets`)
 
 ### 6.1 GitGuardian
 
@@ -1049,9 +1044,9 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 
 ---
 
-## 7. Fase 5: Infrastruttura e Container (Job: `build` & `trivy`)
+## 6. Fase 4: Infrastruttura e Container (Job: `build` & `trivy`)
 
-### 7.1 Docker Hardening
+### 6.1 Docker Hardening
 
 | Pratica | Implementazione | Beneficio |
 |---|---|---|
@@ -1061,20 +1056,20 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 | Porta 3306 non esposta | MySQL solo su rete Docker interna | DB non raggiungibile dall'esterno |
 | `env_file: .env` | Secrets via variabili d'ambiente | Nessuna credenziale hardcoded |
 
-### 7.2 Scansione Vulnerabilità (Trivy & Docker Scout)
+### 6.2 Scansione Vulnerabilità (Trivy & Docker Scout)
 
 | CVE | Pacchetto | Severity | Stato |
 |---|---|---|---|
 | CVE-2026-42338 | `ip-address@10.1.0` (in npm globale) | MEDIUM 5.3 | Risolto — rimossa istruzione `RUN npm install -g npm@latest` |
 | CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Accettato* — dipendente da Alpine upstream |
 
-*Vedere §9.2 per la spiegazione.
+*Vedere §8.2 per la spiegazione.
 
 ---
 
-## 8. Fase 6: Dynamic Analysis — DAST (Job: `zap`)
+## 7. Fase 5: Dynamic Analysis — DAST (Job: `zap`)
 
-### 8.1 OWASP ZAP Integration
+### 7.1 OWASP ZAP Integration
 
 OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001` in modalità report-only. Il middleware `helmet` garantisce i security header su tutte le risposte.
 
@@ -1089,9 +1084,9 @@ Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, 
 
 ---
 
-## 9. Conclusioni e Gestione del Rischio
+## 8. Conclusioni e Gestione del Rischio
 
-### 9.1 Matrice di Rischio Finale
+### 8.1 Matrice di Rischio Finale
 
 | Area | Trovate | Risolte | Residue |
 |---|---|---|---|
@@ -1099,11 +1094,11 @@ Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, 
 | Broken Access Control (IDOR, RBAC, JWT) | 10 | 10 | 0 |
 | Sensitive Data Exposure | 3 | 2 | 1 (V-08, accettato) |
 | Security Misconfiguration | 4 | 4 | 0 |
-| SCA — Dipendenze npm | 10 | 7 | 3 (accettati con `.snyk`) |
+| SCA — Dipendenze npm | 10 | 10 | 0 (override installa versione sicura; `.snyk` sopprime falsi positivi) |
 | Container CVE | 2 | 1 | 1 (CVE-2025-60876, upstream) |
 | Container Hardening | 4 | 2 | 2 (CONT-01, CONT-02) |
 
-### 9.2 Rischi Residui Accettati — Spiegazione Dettagliata
+### 8.2 Rischi Residui Accettati — Spiegazione Dettagliata
 
 ---
 
@@ -1161,7 +1156,9 @@ mysql -u root -p"$DB_ROOT_PASSWORD" glt_segnaletica < seed_template.sql
 
 **Cosa significa:** `qs@6.13.0` (dipendenza transitiva di `express → body-parser`) contiene una vulnerabilità che permette a un input appositamente costruito di consumare eccessive risorse CPU durante il parsing, causando un Denial of Service.
 
-**Perché è accettato:** non esiste un upgrade diretto di `express` che risolva questo CVE — `qs` è una dipendenza profondamente annidata. Il fix tramite `npm overrides` risolve il problema per `npm install` locale, ma Snyk non rispetta gli overrides nella sua scansione. Le mitigazioni applicate (`express-rate-limit` a 5 req/15min per IP + validazione input applicativa) rendono impraticabile un attacco DoS sostenuto contro l'endpoint. Accettato con scadenza review **2026-12-31**.
+**Come è stato risolto:** l'override `"qs": "^6.14.2"` in `package.json` forza npm a installare `qs@6.14.2` in `node_modules` — la versione `6.13.0` non viene mai installata. La vulnerabilità è eliminata a runtime.
+
+**Perché Snyk segnala ancora:** Snyk esegue un'analisi statica dell'albero delle dipendenze dichiarato — legge che `express → body-parser → qs` e assume la versione di default, senza rispettare gli `overrides` di npm. Non è una reale vulnerabilità residua, ma un falso positivo dello scanner. Il file `.snyk` sopprime il finding documentando la mitigazione, con scadenza review **2026-12-31** (da rimuovere quando `express` aggiornerà `body-parser` a una versione che dichiara `qs@^6.14.x`).
 
 ---
 
@@ -1169,7 +1166,9 @@ mysql -u root -p"$DB_ROOT_PASSWORD" glt_segnaletica < seed_template.sql
 
 **Cosa significa:** `jws@3.2.2` (dipendenza transitiva di `jsonwebtoken`) ha una vulnerabilità nella verifica crittografica delle firme JWT per algoritmi asimmetrici (RS256, ES256). Un attaccante potrebbe forgiare token con algoritmi asimmetrici se il server li accettasse.
 
-**Perché è accettato:** il middleware `auth.js` usa esclusivamente **HS256** (algoritmo simmetrico) — il CVE riguarda solo la verifica di RS256/ES256, che non sono mai usati in questo sistema. La chiamata a `jwt.verify(token, JWT_SECRET)` con una stringa come segreto forza implicitamente HS256. Accettato con scadenza review **2026-12-31** in attesa di una release di `jsonwebtoken` che aggiorna `jws`.
+**Come è stato risolto:** l'override `"jws": "^3.2.3"` forza npm a installare `jws@3.2.3` — la versione `3.2.2` non viene mai installata. Inoltre il middleware `auth.js` usa esclusivamente **HS256** (algoritmo simmetrico): il CVE riguarda solo RS256/ES256, che non sono mai usati in questo sistema. Doppia mitigazione: versione sicura installata + algoritmo non vulnerabile in uso.
+
+**Perché Snyk segnala ancora:** stesso motivo di SCA-07/08 — limite dell'analisi statica che non interpreta gli overrides. Il file `.snyk` sopprime il finding con scadenza review **2026-12-31** (da rimuovere quando `jsonwebtoken` rilascerà una versione che aggiorna `jws` nella propria dipendenza dichiarata).
 
 ---
 
