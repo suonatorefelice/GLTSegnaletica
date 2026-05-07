@@ -1010,8 +1010,13 @@ I 2 **Critical** (Cognitive Complexity) sono stati accettati come debito tecnico
 
 Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili** — mappate su **A06:2025 — Vulnerable and Outdated Components**.
 
-**Distinzione fondamentale — upgrade diretto vs npm override:**
-Un `npm override` in `package.json` **non è un'accettazione del rischio**: forza npm a installare una versione specifica di una dipendenza transitiva, sostituendo fisicamente la versione vulnerabile in `node_modules`. La versione vulnerabile non viene mai installata. Il motivo per cui Snyk continua a segnalare SCA-07..09 è che Snyk analizza staticamente l'albero delle dipendenze dichiarato in `package.json` — non tiene conto degli overrides in fase di scan. Il file `.snyk` sopprime questi falsi positivi documentando la mitigazione applicata. Non si tratta di rischi accettati, ma di vulnerabilità eliminate a runtime con una limitazione dello strumento di scansione.
+**Perché alcune vulnerabilità sono state risolte con un npm override invece di un upgrade diretto?**
+
+Le vulnerabilità SCA-07..10 riguardano pacchetti **transitivi** — cioè dipendenze di dipendenze, non installate direttamente dal progetto. Il percorso è del tipo: il progetto dichiara `express`, che dichiara `body-parser`, che dichiara `qs`. Per aggiornare `qs` tramite upgrade diretto bisognerebbe che `express` rilasciasse una nuova versione che usa una versione aggiornata di `body-parser` che usa una versione sicura di `qs` — una catena che al momento non esiste: né `express@4.22.0` né `jsonwebtoken@9.0.2` hanno rilasciato versioni che risolvono queste dipendenze transitive.
+
+Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm per questo scenario: dice a npm "indipendentemente da quello che dichiara il pacchetto padre, installa questa versione specifica". Il risultato è che in `node_modules` viene installata la versione sicura (`qs@6.14.2`, `jws@3.2.3`, `path-to-regexp@0.1.13`) e quella vulnerabile non viene mai scaricata. La vulnerabilità è eliminata a runtime.
+
+Snyk, operando con analisi statica sul `package.json` dichiarato, non interpreta gli overrides e continua a segnalare le vulnerabilità come se la versione vulnerabile fosse ancora in uso. Per questo motivo il file `.snyk` sopprime i finding residui di SCA-07..09, documentando la mitigazione applicata.
 
 | ID | Pacchetto vulnerabile | Vers. iniziale | Path | Fix applicato | Vers. fissata | Snyk post-fix |
 |---|---|---|---|---|---|---|
