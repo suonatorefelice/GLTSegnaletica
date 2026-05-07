@@ -14,7 +14,7 @@
 
 **GLT Segnaletica** è una web application full-stack per la gestione di cantieri stradali e interventi di segnaletica temporanea. Il progetto ha attraversato **9 versioni di analisi e remediation**, raggiungendo alla versione 9.1 la risoluzione completa di tutte le vulnerabilità identificate.
 
-**Stato finale (v9.1):** tutte le **20 vulnerabilità** (V-01..V-20) sono state rimediate nel codice sorgente. La test suite conta **175 test case** (TC-01..TC-175) tutti superati. La pipeline CI/CD è completamente operativa con **8 job automatizzati** che coprono unit test, SAST, SCA, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
+**Stato finale (v9.1):** tutte le **20 vulnerabilità** (V-01..V-20) sono state rimediate nel codice sorgente. La test suite conta **175 test case** (TC-01..TC-175) tutti superati. La pipeline CI/CD è completamente operativa con **8 job automatizzati** che coprono unit test, SAST, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
 
 | Severity | Iniziale | Stato finale |
 |----------|----------|--------------|
@@ -53,7 +53,7 @@ L'architettura è **3-tier**: React SPA (frontend) → Express REST API (backend
 | `mysql2` | 3.12.0 | Driver MySQL con Prepared Statements |
 | `multer` | 2.1.1 | Upload file — validazione MIME type |
 | GitHub Actions | LATEST | Orchestrazione Security Pipeline |
-| Snyk / Semgrep | LATEST | Analisi Statica (SCA / SAST) |
+| Snyk / Semgrep | LATEST | Analisi Statica (SAST) |
 | SonarCloud | LATEST | Code Quality + SAST |
 | OWASP ZAP | LATEST | Dynamic Analysis (DAST) |
 | Trivy + Docker Scout | LATEST | Container Image Scanning (CVE) |
@@ -66,7 +66,7 @@ L'architettura è **3-tier**: React SPA (frontend) → Express REST API (backend
 - Schema database (`glt_segnaletica.sql`) e dati di seed
 - Infrastruttura Docker (`Dockerfile`, `docker-compose.yml`)
 - Pipeline CI/CD GitHub Actions (`.github/workflows/ci-cd.yml`)
-- Dipendenze npm (SCA via Snyk)
+- Dipendenze npm (via Snyk)
 
 **Fuori scope:**
 - Infrastruttura cloud / server fisici
@@ -154,7 +154,7 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 | `test` | Jest (175 TC) | Si | — |
 | `sonarcloud` | SonarCloud SAST | Si (Quality Gate) | `SONAR_TOKEN` |
 | `semgrep` | Semgrep OWASP | No (`|| true`) | `SEMGREP_APP_TOKEN` |
-| `snyk` | Snyk SCA | Si (`--severity-threshold=high`) | `SNYK_TOKEN` |
+| `snyk` | Snyk | Si (`--severity-threshold=high`) | `SNYK_TOKEN` |
 | `gitguardian` | GitGuardian | Si | `GITGUARDIAN_API_KEY` |
 | `docker-build` | Docker | Si | — |
 | `trivy` | Trivy CVE scan | Si (CRITICAL/HIGH) | — |
@@ -1024,10 +1024,10 @@ Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm 
 
 | ID | Pacchetto vulnerabile | Versione iniziale | Path | Fix applicato | Snyk post-fix |
 |---|---|---|---|---|---|
-| SCA-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade `bcrypt@5.1.1` → `6.0.0`. Nota: il codice applicativo usa `bcryptjs` (pure JS) per l'hashing delle password — `bcrypt` (nativo) è presente in `package.json` ma non richiamato dal sorgente; l'upgrade è necessario per eliminare le CVE nelle sue dipendenze transitive | Non segnala |
-| SCA-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` → installa `6.15.1` | Non segnala |
-| SCA-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` → installa `3.2.3` | Non segnala |
-| SCA-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` → installa `0.1.13` | Non segnala |
+| SNYK-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade `bcrypt@5.1.1` → `6.0.0`. Nota: il codice applicativo usa `bcryptjs` (pure JS) per l'hashing delle password — `bcrypt` (nativo) è presente in `package.json` ma non richiamato dal sorgente; l'upgrade è necessario per eliminare le CVE nelle sue dipendenze transitive | Non segnala |
+| SNYK-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` → installa `6.15.1` | Non segnala |
+| SNYK-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` → installa `3.2.3` | Non segnala |
+| SNYK-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` → installa `0.1.13` | Non segnala |
 
 ```json
 // package.json — npm overrides: forzano la versione sicura della dipendenza transitiva
@@ -1129,7 +1129,7 @@ Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, 
 | Broken Access Control (IDOR, RBAC, JWT) | 10 | 10 | 0 |
 | Sensitive Data Exposure | 3 | 2 | 1 (V-08, accettato) |
 | Security Misconfiguration | 4 | 4 | 0 |
-| SCA — Dipendenze npm | 10 | 10 | 0 (override installa versione sicura; `.snyk` sopprime falsi positivi) |
+| Dipendenze npm (Snyk) | 10 | 10 | 0 (override installa versione sicura; `.snyk` sopprime falsi positivi) |
 | Container CVE | 1 | 0 | 1 (CVE-2025-60876, upstream Alpine) |
 | Container Hardening | 4 | 2 | 2 (CONT-01, CONT-02) |
 
