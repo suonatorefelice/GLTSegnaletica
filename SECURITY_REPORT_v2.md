@@ -1071,6 +1071,7 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 | `.dockerignore` | Esclude `.env`, `tests/`, `.git` | Credenziali mai nel build context |
 | Porta 3306 non esposta | MySQL solo su rete Docker interna | DB non raggiungibile dall'esterno |
 | `env_file: .env` | Secrets via variabili d'ambiente | Nessuna credenziale hardcoded |
+| `.trivyignore` | Sopprime CVE-2026-42338 (`ip-address` interno a npm) | CVE non raggiungibile dal codice applicativo — documentato e motivato nel file |
 
 **Rischi residui accettati — Container:**
 
@@ -1092,10 +1093,9 @@ Fix in produzione: leggere le password da variabili d'ambiente o da un secret ma
 
 ### 6.2 Scansione Vulnerabilità (Trivy)
 
-| CVE | Pacchetto | Severity | Causa | Azione | Trivy post-fix |
+| CVE | Pacchetto | Severity | Causa | Azione | Trivy |
 |---|---|---|---|---|---|
-| CVE-2026-42338 | `ip-address@10.1.0` (interno a npm) | MEDIUM 5.3 | `RUN npm install -g npm@latest` nel Dockerfile (presente) porta `ip-address@10.1.0` vulnerabile. `ip-address` è usato solo internamente da npm, non è esposto a input utente né raggiungibile dal codice applicativo | Nessuna azione sul codice: la libreria non è raggiungibile dall'applicazione. Ignorato in Trivy tramite `.trivyignore` documentato — da rimuovere quando `node:24-alpine` includerà npm con `ip-address >= 10.1.1` | Non segnala (trivyignore) |
-| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Presente nella base image Alpine, non nel codice del progetto | Nessuna azione possibile: il fix dipende da Alpine upstream che rilasci una versione aggiornata di `busybox`. Il processo nel container è esclusivamente `node server.js` — `busybox` non viene mai eseguito | Segnala — accettato |
+| CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Presente nella base image Alpine, non nel codice del progetto | Nessuna azione possibile: il fix dipende da Alpine upstream. Il processo nel container è esclusivamente `node server.js` — `busybox` non viene mai eseguito | Segnala — accettato |
 
 **CVE-2025-60876 — Rischio accettato:**
 `busybox@1.37.0-r30` è presente nella base image `node:24-alpine` (CVSS 6.5). Il container non espone né esegue `busybox` — il processo è esclusivamente `node server.js`. L'exploit richiede accesso alla shell del container, che presuppone già una compromissione. Il fix dipende interamente dal team Alpine — non è modificabile a livello applicativo. Monitorato tramite Trivy ad ogni build CI.
@@ -1130,7 +1130,7 @@ Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, 
 | Sensitive Data Exposure | 3 | 2 | 1 (V-08, accettato) |
 | Security Misconfiguration | 4 | 4 | 0 |
 | SCA — Dipendenze npm | 10 | 10 | 0 (override installa versione sicura; `.snyk` sopprime falsi positivi) |
-| Container CVE | 2 | 1 | 1 (CVE-2025-60876, upstream) |
+| Container CVE | 1 | 0 | 1 (CVE-2025-60876, upstream Alpine) |
 | Container Hardening | 4 | 2 | 2 (CONT-01, CONT-02) |
 
 ---
