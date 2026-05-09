@@ -15,7 +15,7 @@
     "@mui/icons-material": "^6.4.0",
     "@mui/material": "^6.4.0",
     "@mui/x-date-pickers": "^7.24.0",
-    "axios": "^1.7.9",
+    "axios": "^1.16.0",
     "dayjs": "^1.11.13",
     "dayjs-plugin-utc": "^0.1.2",
     "git": "^0.1.5",
