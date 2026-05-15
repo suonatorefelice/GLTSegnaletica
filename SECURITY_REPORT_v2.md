@@ -13,7 +13,7 @@
 
 **GLT Segnaletica** è una web application full-stack per la gestione di cantieri stradali e interventi di segnaletica temporanea. Il progetto ha attraversato **9 versioni di analisi e remediation**, raggiungendo alla versione 9.1 la risoluzione completa di tutte le vulnerabilità identificate.
 
-**Stato finale (v9.1):** tutte le **20 vulnerabilità** (V-01..V-20) sono state rimediate nel codice sorgente. La test suite conta **163 test case** (TC-01..TC-174) tutti superati. La pipeline CI/CD è completamente operativa con **8 job automatizzati** che coprono unit test, SAST, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
+**Stato finale (v9.1):** tutte le **20 vulnerabilità** (V-01..V-20) sono state rimediate nel codice sorgente. La test suite conta **163 test case** (TC-01..TC-174) tutti superati. La pipeline CI/CD è completamente operativa con **9 job automatizzati** che coprono unit test, SAST, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
 
 | Severity | Iniziale | Stato finale |
 |----------|----------|--------------|
@@ -103,7 +103,8 @@ Il modello RBAC è implementato nel middleware `middleware/auth.js` tramite due 
 | `POST /api/cantieri/` | Si | 403 | 403 |
 | `PUT /api/cantieri/:id` | Si (propri) | 403 | 403 |
 | `DELETE /api/cantieri/:id` | Si (propri) | 403 | 403 |
-| `GET /api/interventi/` | Si (propri cantieri) | Si (propri) | 403 |
+| `GET /api/interventi/` | Si (propri cantieri) | 403 | 403 |
+| `GET /api/interventi/caposquadra/:id` | Si | Si (solo propri) | 403 |
 | `POST /api/interventi/` | Si | 403 | 403 |
 | `PUT /api/interventi/:id` | Si | Si (propri, solo campi workflow) | 403 |
 | `DELETE /api/interventi/:id` | Si | 403 | 403 |
@@ -122,8 +123,10 @@ Il modello RBAC è implementato nel middleware `middleware/auth.js` tramite due 
 | `/api/cantieri/` | GET | JWT | responsabile | A01 |
 | `/api/cantieri/` | POST | JWT | responsabile | A01, A04 |
 | `/api/cantieri/:id` | GET/PUT/DELETE | JWT | responsabile | A01 (IDOR) |
-| `/api/interventi/` | GET/POST | JWT | responsabile/caposquadra | A01 |
-| `/api/interventi/:id` | PUT/DELETE | JWT | responsabile/caposquadra | A01, A04 |
+| `/api/interventi/` | GET/POST | JWT | responsabile | A01 |
+| `/api/interventi/caposquadra/:id` | GET | JWT | responsabile/caposquadra | A01 |
+| `/api/interventi/:id` | GET/PUT | JWT | responsabile/caposquadra | A01, A04 |
+| `/api/interventi/:id` | DELETE | JWT | responsabile | A01 |
 | `/api/operai/` | GET | JWT | responsabile | A02 |
 | `/api/cantieriDash/` | GET | JWT | responsabile | A01 |
 | `/api/badge/:id` | GET | JWT | responsabile | A01 (IDOR) |
@@ -695,9 +698,14 @@ router.post('/', requireAuth, validateNumericFields, requireRole('responsabile')
 // GET /: filtra per cantieri del responsabile autenticato
 router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
   const [rows] = await db.promise().query(
-    `SELECT i.* FROM intervento i
+    `SELECT i.ID, i.descrizione, i.stato, i.data, i.tipo_lavorazione,
+            i.inizio_lavoro, i.fine_lavoro, i.automezzo, i.carburante,
+            i.Cantiere, i.Caposquadra, c.nome AS nomeCantiere,
+            o.Nome AS nomeCaposquadra, o.Cognome AS cognomeCaposquadra
+     FROM intervento i
      LEFT JOIN cantiere c ON i.Cantiere = c.ID
-     WHERE c.Responsabile = ?`,   // solo i cantieri propri
+     LEFT JOIN operaio o ON i.Caposquadra = o.ID
+     WHERE c.Responsabile = ?`,   // solo i cantieri propri — colonne esplicite
     [req.user.id]
   );
 });
@@ -813,10 +821,15 @@ router.get('/:id', async (req, res) => {
 
 **Dopo (sicuro):**
 ```javascript
-// GET /: filtro ownership obbligatorio
+// GET /: filtro ownership obbligatorio con colonne esplicite
 router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
   const [rows] = await db.promise().query(
-    'SELECT * FROM cantiere WHERE Responsabile = ? ORDER BY ID DESC',
+    `SELECT c.ID, c.nome, c.data_inizio, c.data_prevista_fine, c.cliente, c.luogo, c.Responsabile,
+            r.Nome AS responsabileNome, r.Cognome AS responsabileCognome
+     FROM cantiere c
+     JOIN responsabile r ON c.Responsabile = r.ID
+     WHERE c.Responsabile = ?
+     ORDER BY c.ID DESC`,
     [req.user.id]  // solo i cantieri del responsabile autenticato
   );
   res.json(rows);
@@ -896,7 +909,7 @@ router.post('/', requireAuth, requireRole('responsabile'), validateBodyObject, a
 // PUT: Responsabile assente dal SET della UPDATE
 router.put('/:id', requireAuth, requireRole('responsabile'), ..., async (req, res) => {
   await db.promise().query(
-    'UPDATE cantiere SET nome=?, data_inizio=?, cliente=?, luogo=? WHERE ID=?',
+    'UPDATE cantiere SET nome=?, data_inizio=?, data_prevista_fine=?, cliente=?, luogo=? WHERE ID=?',
     // Responsabile NON appare nel SET — impossibile sovrascriverselo via API
   );
 });
@@ -1063,7 +1076,7 @@ SonarCloud segnala che usare `^1.2.3` invece di `1.2.3` esatto nelle dipendenze 
 
 ### 4.3 Snyk
 
-Snyk ha testato **160 dipendenze** e trovato **9 vulnerabilità HIGH** su **11 percorsi vulnerabili** — mappate su **A06:2025 — Vulnerable and Outdated Components**.
+Snyk ha testato **160 dipendenze** e trovato **10 vulnerabilità HIGH** su **11 percorsi vulnerabili** — mappate su **A06:2025 — Vulnerable and Outdated Components**.
 
 **Perché alcune vulnerabilità sono state risolte con un npm override invece di un upgrade diretto?**
 
@@ -1093,7 +1106,7 @@ Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm 
 
 ---
 
-## 5. Fase 3: Secret Scanning (Job: `secrets`)
+## 5. Fase 3: Secret Scanning (Job: `gitguardian`)
 
 ### 5.1 GitGuardian
 
@@ -1111,7 +1124,7 @@ Tutti marcati come "Ignored / False Positive" sulla dashboard GitGuardian.
 
 ---
 
-## 6. Fase 4: Infrastruttura e Container (Job: `build` & `trivy`)
+## 6. Fase 4: Infrastruttura e Container (Job: `docker-build` & `trivy`)
 
 ### 6.1 Docker Hardening
 
@@ -1173,7 +1186,7 @@ OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001`
 
 | Header | Valore | Protezione |
 |---|---|---|
-| `Strict-Transport-Security` | `max-age=15552000; includeSubDomains` | Forza HTTPS (HSTS) |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | Forza HTTPS (HSTS) |
 | `Content-Security-Policy` | Default helmet | Blocca inline script, mitiga XSS |
 | `X-Content-Type-Options` | `nosniff` | Previene MIME sniffing |
 | `X-Frame-Options` | `SAMEORIGIN` | Anti-clickjacking |
