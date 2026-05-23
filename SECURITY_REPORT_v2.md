@@ -167,7 +167,7 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 | `snyk` | Snyk | Si (`--severity-threshold=high`) | `SNYK_TOKEN` |
 | `gitguardian` | GitGuardian | Si | `GITGUARDIAN_API_KEY` |
 | `docker-build` | Docker | Si | — |
-| `trivy` | Trivy CVE scan | Si (CRITICAL/HIGH) | — |
+| `trivy` | Trivy CVE scan (2 step: SARIF report + gate bloccante) | Si (CRITICAL/HIGH, `scanners: vuln`) | — |
 | `zap` | OWASP ZAP DAST | No (report-only) | — |
 | `docker-push` | Docker Hub | Si | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
 
@@ -1084,7 +1084,7 @@ Snyk ha testato **160 dipendenze** e trovato **10 vulnerabilità HIGH** su **11 
 
 La soluzione corretta sarebbe aggiornare il pacchetto padre: aggiornare `express` a una versione che internamente usa una versione sicura di `qs` e `path-to-regexp`, e aggiornare `jsonwebtoken` a una versione che usa una versione sicura di `jws`. Il problema è che **queste versioni non esistevano al momento del fix**: `express@4.22.0` era l'ultima stabile disponibile e continuava a portare le versioni vulnerabili transitivamente; stessa situazione per `jsonwebtoken@9.0.2`. Express 5.x esiste ma introduce breaking changes ed è fuori scope per questo progetto.
 
-Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm esattamente per questo scenario: forza npm a installare una versione specifica di un pacchetto transitivo, indipendentemente da quello che dichiara il pacchetto padre. Il risultato è verificabile nel `package-lock.json`: `node_modules/qs` risolve a `6.15.1` (non `6.13.0`), `node_modules/jws` a `3.2.3` (non `3.2.2`), `node_modules/path-to-regexp` a `0.1.13` (non `0.1.12`). Le versioni vulnerabili non vengono mai installate. Snyk legge il `package-lock.json` e vede le versioni reali — per questo post-fix non segnala più nulla. Il file `.snyk` rimane come salvaguardia per eventuali scan che operassero solo su `package.json`.
+Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm esattamente per questo scenario: forza npm a installare una versione specifica di un pacchetto transitivo, indipendentemente da quello che dichiara il pacchetto padre. Il risultato è verificabile nel `package-lock.json`: `node_modules/qs` risolve a `6.15.2` (non `6.13.0`), `node_modules/jws` a `3.2.3` (non `3.2.2`), `node_modules/path-to-regexp` a `0.1.13` (non `0.1.12`). Le versioni vulnerabili non vengono mai installate. Snyk legge il `package-lock.json` e vede le versioni reali — per questo post-fix non segnala più nulla. Il file `.snyk` rimane come salvaguardia per eventuali scan che operassero solo su `package.json`.
 
 | ID | Pacchetto vulnerabile | Versione iniziale | Path | Fix applicato | Snyk post-fix |
 |---|---|---|---|---|---|
@@ -1166,7 +1166,7 @@ Fix in produzione: leggere le password da variabili d'ambiente o da un secret ma
 `busybox@1.37.0-r30` è presente nella base image `node:24-alpine` (CVSS 6.5). Il container non espone né esegue `busybox` — il processo è esclusivamente `node server.js`. L'exploit richiede accesso alla shell del container, che presuppone già una compromissione. Il fix dipende interamente dal team Alpine — non è modificabile a livello applicativo. Monitorato tramite Trivy ad ogni build CI.
 
 **CVE-2026-8723 — Risolto:**
-`qs@6.15.1` era la versione installata tramite override `^6.14.2` in `package.json`. Il CVE (CVSS 5.3, MEDIUM) riguarda `qs.stringify` con le opzioni `arrayFormat: 'comma'` e `encodeValuesOnly: true` su array contenenti `null` o `undefined`. Il codice applicativo GLT non utilizza `qs.stringify` direttamente — la libreria è transitiva (`express → body-parser → qs`). Risolto aggiornando l'override a `^6.15.2`, che installa `qs@6.15.2` (fix ufficiale rilasciato il 2026-05-20). Individuato durante il debug della pipeline Trivy il 2026-05-23.
+`qs@6.15.1` era la versione transitivamente installata (override `package.json` inizialmente fissato a `^6.14.2`). Il CVE (CVSS 5.3, MEDIUM) riguarda `qs.stringify` con le opzioni `arrayFormat: 'comma'` e `encodeValuesOnly: true` su array contenenti `null` o `undefined`. Il codice applicativo GLT non utilizza `qs.stringify` direttamente — la libreria è transitiva (`express → body-parser → qs`). Risolto aggiornando l'override da `^6.14.2` a `^6.15.2`: il `package-lock.json` ora risolve `node_modules/qs` a `6.15.2` (fix ufficiale rilasciato il 2026-05-20). Individuato durante il debug della pipeline Trivy il 2026-05-23.
 
 ---
 
