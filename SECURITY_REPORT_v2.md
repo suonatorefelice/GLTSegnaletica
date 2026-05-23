@@ -1,7 +1,7 @@
 # Security Report — GLT Segnaletica
 
 **Versione:** 9.1 — Finale  
-**Data:** 2026-05-06   
+**Data:** 2026-05-23   
 **Autori:**  Pasquale Tucci, Gaetana Cennamo, Armando Imbimbo  
 **Riferimento normativo:** OWASP Top 10 2025, CWE/SANS Top 25
 
@@ -1089,7 +1089,7 @@ Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm 
 | ID | Pacchetto vulnerabile | Versione iniziale | Path | Fix applicato | Snyk post-fix |
 |---|---|---|---|---|---|
 | SNYK-01..06 | `brace-expansion`, `minimatch`, `tar` | dipendenze di `bcrypt@5.1.1` via `node-pre-gyp` | `bcrypt → node-pre-gyp → ...` | Upgrade `bcrypt@5.1.1` → `6.0.0`. Nota: il codice applicativo usa `bcryptjs` (pure JS) per l'hashing delle password — `bcrypt` (nativo) è presente in `package.json` ma non richiamato dal sorgente; l'upgrade è necessario per eliminare le CVE nelle sue dipendenze transitive | Non segnala |
-| SNYK-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.14.2` → installa `6.15.1` | Non segnala |
+| SNYK-07..08 | `qs` | `6.13.0` | `express → body-parser → qs` | Override `qs@^6.15.2` → installa `6.15.2` | Non segnala |
 | SNYK-09 | `jws` | `3.2.2` | `jsonwebtoken → jws` | Override `jws@^3.2.3` → installa `3.2.3` | Non segnala |
 | SNYK-10 | `path-to-regexp` | `0.1.12` | `express → path-to-regexp` | Override `path-to-regexp@^0.1.13` → installa `0.1.13` | Non segnala |
 
@@ -1097,7 +1097,7 @@ Il meccanismo `npm overrides` in `package.json` è la soluzione prevista da npm 
 // package.json — npm overrides: forzano la versione sicura della dipendenza transitiva
 {
   "overrides": {
-    "qs":             "^6.14.2",
+    "qs":             "^6.15.2",
     "jws":            "^3.2.3",
     "path-to-regexp": "^0.1.13"
   }
@@ -1160,9 +1160,13 @@ Fix in produzione: leggere le password da variabili d'ambiente o da un secret ma
 | CVE | Pacchetto | Severity | Causa | Azione | Trivy |
 |---|---|---|---|---|---|
 | CVE-2025-60876 | `busybox@1.37.0-r30` (in `node:24-alpine`) | MEDIUM 6.5 | Presente nella base image Alpine, non nel codice del progetto | Nessuna azione possibile: il fix dipende da Alpine upstream. Il processo nel container è esclusivamente `node server.js` — `busybox` non viene mai eseguito | Segnala — accettato |
+| CVE-2026-8723 | `qs@6.15.1` (dipendenza transitiva di `express`) | MEDIUM 5.3 | `qs.stringify` con `arrayFormat: 'comma'` + `encodeValuesOnly: true` su array con `null`/`undefined` lancia `TypeError`. Non raggiungibile dal codice applicativo (nessuna chiamata a `qs.stringify` con queste opzioni) | Override aggiornato: `qs@^6.15.2` nel `package.json` → installa `6.15.2` | Non segnala più |
 
 **CVE-2025-60876 — Rischio accettato:**
 `busybox@1.37.0-r30` è presente nella base image `node:24-alpine` (CVSS 6.5). Il container non espone né esegue `busybox` — il processo è esclusivamente `node server.js`. L'exploit richiede accesso alla shell del container, che presuppone già una compromissione. Il fix dipende interamente dal team Alpine — non è modificabile a livello applicativo. Monitorato tramite Trivy ad ogni build CI.
+
+**CVE-2026-8723 — Risolto:**
+`qs@6.15.1` era la versione installata tramite override `^6.14.2` in `package.json`. Il CVE (CVSS 5.3, MEDIUM) riguarda `qs.stringify` con le opzioni `arrayFormat: 'comma'` e `encodeValuesOnly: true` su array contenenti `null` o `undefined`. Il codice applicativo GLT non utilizza `qs.stringify` direttamente — la libreria è transitiva (`express → body-parser → qs`). Risolto aggiornando l'override a `^6.15.2`, che installa `qs@6.15.2` (fix ufficiale rilasciato il 2026-05-20). Individuato durante il debug della pipeline Trivy il 2026-05-23.
 
 ---
 
@@ -1206,9 +1210,9 @@ I finding Medium/Low riguardano tutti l'endpoint radice `/` — una route static
 | Sensitive Data Exposure | 3 | 2 | 1 (V-08, accettato) |
 | Security Misconfiguration | 4 | 4 | 0 |
 | Dipendenze npm (Snyk) | 10 | 10 | 0 (override installa versione sicura; `.snyk` sopprime falsi positivi) |
-| Container CVE | 1 | 0 | 1 (CVE-2025-60876, upstream Alpine) |
+| Container CVE | 2 | 1 (CVE-2026-8723, override qs) | 1 (CVE-2025-60876, upstream Alpine) |
 | Container Hardening | 4 | 2 | 2 (CONT-01, CONT-02) |
 
 ---
 
-*Report generato il 2026-05-06. Ogni fix è collegato alla specifica categoria OWASP Top 10 2025 e verificato dai corrispondenti test case Jest (TC-01..TC-174).*
+*Report aggiornato il 2026-05-23 (generato il 2026-05-06). Ogni fix è collegato alla specifica categoria OWASP Top 10 2025 e verificato dai corrispondenti test case Jest (TC-01..TC-174).*
