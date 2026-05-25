@@ -1,7 +1,5 @@
 # Security Report — GLT Segnaletica
 
-**Versione:** 9.1 — Finale  
-**Data:** 2026-05-23   
 **Autori:**  Pasquale Tucci, Gaetana Cennamo, Armando Imbimbo  
 **Riferimento normativo:** OWASP Top 10 2025, CWE/SANS Top 25
 
@@ -11,9 +9,9 @@
 
 ### 1.1 Executive Summary
 
-**GLT Segnaletica** è una web application full-stack per la gestione di cantieri stradali e interventi di segnaletica temporanea. Il progetto ha attraversato **9 versioni di analisi e remediation**, raggiungendo alla versione 9.1 la risoluzione completa di tutte le vulnerabilità identificate.
+**GLT Segnaletica** è una web application full-stack per la gestione di cantieri stradali e interventi di segnaletica temporanea. 
 
-**Stato finale (v9.1):** tutte le **20 vulnerabilità** (V-01..V-20) sono state rimediate nel codice sorgente. La test suite conta **163 test case** (TC-01..TC-174) tutti superati. La pipeline CI/CD è completamente operativa con **9 job automatizzati** che coprono unit test, SAST, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
+**Stato finale:** tutte le **20 vulnerabilità** (V-01..V-20) identificate sono state rimediate nel codice sorgente. La test suite conta **163 test case** (TC-01..TC-174) tutti superati. La pipeline CI/CD è completamente operativa con **9 job automatizzati** che coprono unit test, SAST, secret scanning, container build, Trivy scan, DAST e push Docker Hub.
 
 | Severity | Iniziale | Stato finale |
 |----------|----------|--------------|
@@ -69,13 +67,14 @@ L'architettura è **3-tier**: React SPA (frontend) → Express REST API (backend
 ### 1.4 Scope e Limitazioni
 
 **Nel perimetro di analisi:**
-- Codice sorgente backend (`GLT-BACKEND-master/`) e frontend (`GLT-master/`)
+- Codice sorgente backend (`GLT-BACKEND-master/`)
 - Schema database (`glt_segnaletica.sql`) e dati di seed
 - Infrastruttura Docker (`Dockerfile`, `docker-compose.yml`)
 - Pipeline CI/CD GitHub Actions (`.github/workflows/ci-cd.yml`)
 - Dipendenze npm (via Snyk)
 
 **Fuori scope:**
+- Codice frontend (`GLT-master/`)
 - Infrastruttura cloud / server fisici
 - GDPR e compliance normativa
 - Pentest infrastrutturale su rete
@@ -140,36 +139,24 @@ Il file `.github/workflows/ci-cd.yml` definisce una pipeline multi-stage sequenz
 **Architettura pipeline:**
 
 ```
-[1] test  ──── Jest + coverage (BLOCCA)
+[1] test  ──── Jest + coverage 
       |
-      +──> [2a] sonarcloud  (BLOCCA — Quality Gate)
-      +──> [2b] semgrep     (non blocca — || true)
-      +──> [2c] snyk        (BLOCCA — HIGH+)
-      +──> [2d] gitguardian (BLOCCA — credenziali)
+      +──> [2a] sonarcloud  
+      +──> [2b] semgrep     
+      +──> [2c] snyk       
+      +──> [2d] gitguardian 
                 |
                 v
-         [3] docker-build   (BLOCCA)
+         [3] docker-build   
                 |
-                +──> [4a] trivy  (BLOCCA — CRITICAL/HIGH)
-                +──> [4b] zap    (non blocca — report-only)
+                +──> [4a] trivy  
+                +──> [4b] zap   
                               |
                               v
-                     [5] docker-push  (solo su push)
+                     [5] docker-push 
 ```
 
-**Security Gates (bloccanti):** i job `test`, `sonarcloud`, `snyk`, `gitguardian`, `trivy` terminano con exit code diverso da zero in caso di finding critici, interrompendo la pipeline prima del deploy.
-
-| Job | Tool | Blocca? | Secret richiesto |
-|---|---|---|---|
-| `test` | Jest (163 TC) | Si | — |
-| `sonarcloud` | SonarCloud SAST | Si (Quality Gate) | `SONAR_TOKEN` |
-| `semgrep` | Semgrep OWASP | No (`|| true`) | `SEMGREP_APP_TOKEN` |
-| `snyk` | Snyk | Si (`--severity-threshold=high`) | `SNYK_TOKEN` |
-| `gitguardian` | GitGuardian | Si | `GITGUARDIAN_API_KEY` |
-| `docker-build` | Docker | Si | — |
-| `trivy` | Trivy CVE scan (2 step: SARIF report + gate bloccante) | Si (CRITICAL/HIGH, `scanners: vuln`) | — |
-| `zap` | OWASP ZAP DAST | No (report-only) | — |
-| `docker-push` | Docker Hub | Si | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
+**Security Gates:** i job `test`, `sonarcloud`, `snyk`, `gitguardian`, `trivy` terminano con exit code diverso da zero in caso di finding critici, interrompendo la pipeline prima del deploy.
 
 ---
 
@@ -1007,7 +994,7 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 
 ### 4.1 Semgrep (Vulnerability Pattern)
 
-Analisi eseguita con regole `p/nodejs`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injection` su **64 file** con **2413 regole**. Semgrep è configurato in modalità report-only (`|| true`) — non blocca la pipeline.
+Analisi eseguita con regole `p/nodejs`, `p/owasp-top-ten`, `p/jwt`, `p/sql-injection` su **64 file** con **2413 regole**.
 
 **Finding rilevato dal run di pipeline corrente:**
 
@@ -1174,7 +1161,7 @@ Fix in produzione: leggere le password da variabili d'ambiente o da un secret ma
 
 ### 7.1 OWASP ZAP Integration
 
-OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001` in modalità report-only (non blocca la pipeline). ZAP ha raggiunto 3 endpoint (`/`, `/robots.txt`, `/sitemap.xml`) — gli endpoint API autenticati non sono stati raggiunti perché ZAP non dispone di token JWT validi. Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, superficie CSRF eliminata per design.
+OWASP ZAP (`zaproxy/action-full-scan@v0.12.0`) scansiona `http://localhost:5001` in modalità report-only. ZAP ha raggiunto 3 endpoint (`/`, `/robots.txt`, `/sitemap.xml`) — gli endpoint API autenticati non sono stati raggiunti perché ZAP non dispone di token JWT validi. Il sistema usa JWT via header `Authorization: Bearer` — nessun cookie emesso, superficie CSRF eliminata per design.
 
 **Risultati scan (dalla pipeline):**
 
