@@ -232,26 +232,26 @@ Il file con coverage più bassa è `interventoRoutes.js` (78.7%) — gestisce la
 
 | ID | Severity | OWASP 2025 | CWE | Descrizione | Stato | Test Case |
 |---|---|---|---|---|---|---|
-| **V-01** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su login (responsabile) | Risolto | TC-01, TC-02, TC-14, TC-121 |
-| **V-02** | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su ricerca cantieri | Risolto | TC-03, TC-17, TC-104, TC-126, TC-172 |
-| **V-03** | HIGH | A02 — Cryptographic Failures | CWE-798 | Credenziali DB hardcoded nel sorgente | Risolto | TC-32, TC-44 |
-| **V-04** | HIGH | A05 — Security Misconfiguration | CWE-215 | Debug endpoint esposto (`process.env`) | Risolto | TC-07, TC-18, TC-168 |
-| **V-05** | HIGH | A05 — Security Misconfiguration | CWE-942 | CORS wildcard (`Access-Control-Allow-Origin: *`) | Risolto | TC-08, TC-73, TC-134 |
-| **V-06** | HIGH | A01 — Broken Access Control | CWE-306 | Assenza totale di autenticazione JWT | Risolto | TC-05, TC-52, TC-75, TC-76, TC-115, TC-124 |
-| **V-07** | MEDIUM | A03 — Injection | CWE-79 | XSS Reflected via `dangerouslySetInnerHTML` (React) | Risolto | TC-09, TC-90 |
-| **V-08** | MEDIUM | A02 — Cryptographic Failures | CWE-522 | Dati sensibili (ruolo, id) in `localStorage` | Accettato* | — |
-| **V-09** | MEDIUM | A07 — Identification & Auth Failures | CWE-307 | Assenza rate limiting — brute force possibile | Risolto | TC-10, TC-25, TC-141 |
-| **V-10** | LOW | A05 — Security Misconfiguration | CWE-209 | Stack trace esposto nella risposta HTTP | Risolto | TC-04, TC-12, TC-30 |
-| **V-11** | INFO | A05 — Security Misconfiguration | CWE-538 | `.gitignore` insufficiente (`.env` non escluso) | Risolto | — |
-| **V-12** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su cantieri (Caposquadra crea cantieri) | Risolto | TC-45, TC-136 |
-| **V-13** | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su creazione interventi | Risolto | TC-46, TC-138 |
-| **V-14** | HIGH | A04 — Insecure Design | CWE-915 | Mass assignment: `Caposquadra`/`Cantiere` modificabili | Risolto | TC-47, TC-144, TC-171 |
-| **V-15** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: caposquadra accede a interventi altrui | Risolto | TC-48, TC-130 |
-| **V-16** | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: responsabile accede a cantieri altrui | Risolto | TC-49, TC-131, TC-145 |
-| **V-17** | HIGH | A01 — Broken Access Control | CWE-285 | Operaio accede a endpoint protetti | Risolto | TC-50, TC-137 |
-| **V-18** | HIGH | A04 — Insecure Design | CWE-269 | Privilege escalation via mass assignment su `Responsabile` | Risolto | TC-51, TC-143 |
-| **V-19** | CRITICAL | A01 — Broken Access Control | CWE-306 | Missing authentication globale su tutti gli endpoint | Risolto | TC-05, TC-20, TC-33, TC-52, TC-115 |
-| **V-20** | HIGH | A02 — Cryptographic Failures | CWE-200 | `SELECT *` espone `password_hash` + IDOR su badge/operai/dashboard | Risolto | TC-21, TC-37, TC-53, TC-63, TC-67, TC-69, TC-166, TC-167, TC-169 |
+| [**V-01**](#v-01) | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su login (responsabile) | Risolto | TC-01, TC-02, TC-14, TC-121 |
+| [**V-02**](#v-02) | CRITICAL | A03 — Injection | CWE-89 | SQL Injection su ricerca cantieri | Risolto | TC-03, TC-17, TC-104, TC-126, TC-172 |
+| [**V-03**](#v-03) | HIGH | A02 — Cryptographic Failures | CWE-798 | Credenziali DB hardcoded nel sorgente | Risolto | TC-32, TC-44 |
+| [**V-04**](#v-04) | HIGH | A05 — Security Misconfiguration | CWE-215 | Debug endpoint esposto (`process.env`) | Risolto | TC-07, TC-18, TC-168 |
+| [**V-05**](#v-05) | HIGH | A05 — Security Misconfiguration | CWE-942 | CORS wildcard (`Access-Control-Allow-Origin: *`) | Risolto | TC-08, TC-73, TC-134 |
+| [**V-06**](#v-06) | HIGH | A01 — Broken Access Control | CWE-306 | Assenza totale di autenticazione JWT | Risolto | TC-05, TC-52, TC-75, TC-76, TC-115, TC-124 |
+| [**V-07**](#v-07) | MEDIUM | A03 — Injection | CWE-79 | XSS Reflected via `dangerouslySetInnerHTML` (React) | Risolto | TC-09, TC-90 |
+| [**V-08**](#v-08) | MEDIUM | A02 — Cryptographic Failures | CWE-522 | Dati sensibili (ruolo, id) in `localStorage` | Accettato* | — |
+| [**V-09**](#v-09) | MEDIUM | A07 — Identification & Auth Failures | CWE-307 | Assenza rate limiting — brute force possibile | Risolto | TC-10, TC-25, TC-141 |
+| [**V-10**](#v-10) | LOW | A05 — Security Misconfiguration | CWE-209 | Stack trace esposto nella risposta HTTP | Risolto | TC-04, TC-12, TC-30 |
+| [**V-11**](#v-11) | INFO | A05 — Security Misconfiguration | CWE-538 | `.gitignore` insufficiente (`.env` non escluso) | Risolto | — |
+| [**V-12**](#v-12) | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su cantieri (Caposquadra crea cantieri) | Risolto | TC-45, TC-136 |
+| [**V-13**](#v-13) | HIGH | A01 — Broken Access Control | CWE-285 | RBAC assente su creazione interventi | Risolto | TC-46, TC-138 |
+| [**V-14**](#v-14) | HIGH | A04 — Insecure Design | CWE-915 | Mass assignment: `Caposquadra`/`Cantiere` modificabili | Risolto | TC-47, TC-144, TC-171 |
+| [**V-15**](#v-15) | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: caposquadra accede a interventi altrui | Risolto | TC-48, TC-130 |
+| [**V-16**](#v-16) | HIGH | A01 — Broken Access Control | CWE-639 | IDOR: responsabile accede a cantieri altrui | Risolto | TC-49, TC-131, TC-145 |
+| [**V-17**](#v-17) | HIGH | A01 — Broken Access Control | CWE-285 | Operaio accede a endpoint protetti | Risolto | TC-50, TC-137 |
+| [**V-18**](#v-18) | HIGH | A04 — Insecure Design | CWE-269 | Privilege escalation via mass assignment su `Responsabile` | Risolto | TC-51, TC-143 |
+| [**V-19**](#v-19) | CRITICAL | A01 — Broken Access Control | CWE-306 | Missing authentication globale su tutti gli endpoint | Risolto | TC-05, TC-20, TC-33, TC-52, TC-115 |
+| [**V-20**](#v-20) | HIGH | A02 — Cryptographic Failures | CWE-200 | `SELECT *` espone `password_hash` + IDOR su badge/operai/dashboard | Risolto | TC-21, TC-37, TC-53, TC-63, TC-67, TC-69, TC-166, TC-167, TC-169 |
 
 **V-08 — Rischio accettato: Token JWT in `localStorage` `MEDIUM`**
 
@@ -263,6 +263,7 @@ Per ogni vulnerabilità: codice originale vulnerabile, codice post-fix, spiegazi
 
 ---
 
+<a name="v-01"></a>
 #### V-01 — SQL Injection Login `CRITICAL` — A03:2025
 
 **File:** `routes/loginRoutes.js`
@@ -293,6 +294,7 @@ const [respRows] = await db.promise().query(
 
 ---
 
+<a name="v-02"></a>
 #### V-02 — SQL Injection Ricerca Cantieri `CRITICAL` — A03:2025
 
 **File:** `routes/cantiereRoutes.js`
@@ -325,6 +327,7 @@ await db.promise().query(
 
 ---
 
+<a name="v-03"></a>
 #### V-03 — Credenziali DB Hardcoded `HIGH` — A02:2025
 
 **File:** `db/db.js`
@@ -364,6 +367,7 @@ Creato `.env.example` come template. Aggiunto `.env` al `.gitignore`. Migrazione
 
 ---
 
+<a name="v-04"></a>
 #### V-04 — Debug Endpoint Esposto `HIGH` — A05:2025
 
 **File:** `app.js`
@@ -396,6 +400,7 @@ app.use('/api/debug', (req, res) => {
 
 ---
 
+<a name="v-05"></a>
 #### V-05 — CORS Wildcard `HIGH` — A05:2025
 
 **File:** `app.js`
@@ -433,6 +438,7 @@ app.use(cors({
 
 ---
 
+<a name="v-06"></a>
 #### V-06 — Assenza JWT / Broken Access Control `HIGH` — A01:2025
 
 **File:** `routes/loginRoutes.js` + nuovo `middleware/auth.js`
@@ -494,6 +500,7 @@ function requireRole(...ruoli) {
 
 ---
 
+<a name="v-07"></a>
 #### V-07 — XSS Reflected via dangerouslySetInnerHTML `MEDIUM` — A03:2025
 
 **File:** `GLT-master/src/components/CardLogin.jsx`
@@ -520,6 +527,7 @@ function requireRole(...ruoli) {
 
 ---
 
+<a name="v-08"></a>
 #### V-08 — Dati Sensibili in localStorage `MEDIUM` — A02:2025 — *ACCETTATO*
 
 **File:** `GLT-master/src/components/CardLogin.jsx`
@@ -539,6 +547,7 @@ localStorage.setItem("token", token);
 
 ---
 
+<a name="v-09"></a>
 #### V-09 — Assenza Rate Limiting (Brute Force) `MEDIUM` — A07:2025
 
 **File:** `app.js`
@@ -571,6 +580,7 @@ app.use('/api/login', loginLimiter, loginRoutes);
 
 ---
 
+<a name="v-10"></a>
 #### V-10 — Stack Trace Esposto nella Risposta HTTP `LOW` — A05:2025
 
 **File:** `app.js`, `routes/loginRoutes.js`
@@ -602,6 +612,7 @@ app.use((err, req, res, next) => {
 
 ---
 
+<a name="v-11"></a>
 #### V-11 — .gitignore Insufficiente `INFO` — A05:2025
 
 **File:** `.gitignore`
@@ -629,6 +640,7 @@ Creato `.env.example` come template documentato senza valori reali.
 
 ---
 
+<a name="v-12"></a>
 #### V-12 — RBAC Assente su Cantieri `HIGH` — A01:2025
 
 **File:** `routes/cantiereRoutes.js`
@@ -654,6 +666,7 @@ router.delete('/:id', requireAuth, requireRole('responsabile'), validateId, asyn
 
 ---
 
+<a name="v-13"></a>
 #### V-13 — RBAC Assente su Interventi `HIGH` — A01:2025
 
 **File:** `routes/interventoRoutes.js`
@@ -701,6 +714,7 @@ router.get('/', requireAuth, requireRole('responsabile'), async (req, res) => {
 
 ---
 
+<a name="v-14"></a>
 #### V-14 — Mass Assignment su Interventi `HIGH` — A04:2025
 
 **File:** `routes/interventoRoutes.js`
@@ -741,6 +755,7 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), vali
 
 ---
 
+<a name="v-15"></a>
 #### V-15 — IDOR Interventi Cross-Caposquadra `HIGH` — A01:2025
 
 **File:** `routes/interventoRoutes.js`
@@ -787,6 +802,7 @@ router.get('/caposquadra/:id', requireAuth, requireRole('responsabile', 'caposqu
 
 ---
 
+<a name="v-16"></a>
 #### V-16 — IDOR Cantieri Cross-Responsabile `HIGH` — A01:2025
 
 **File:** `routes/cantiereRoutes.js`
@@ -836,6 +852,7 @@ router.get('/:id', requireAuth, requireRole('responsabile'), validateId, async (
 
 ---
 
+<a name="v-17"></a>
 #### V-17 — Operaio Accede a Endpoint Protetti `HIGH` — A01:2025
 
 **File:** tutti i route
@@ -862,6 +879,7 @@ Il ruolo `operaio` non è mai incluso in nessun `requireRole` call → blocco to
 
 ---
 
+<a name="v-18"></a>
 #### V-18 — Privilege Escalation via Mass Assignment su Cantieri `HIGH` — A04:2025
 
 **File:** `routes/cantiereRoutes.js`
@@ -905,6 +923,7 @@ router.put('/:id', requireAuth, requireRole('responsabile'), ..., async (req, re
 
 ---
 
+<a name="v-19"></a>
 #### V-19 — Missing Authentication Globale `CRITICAL` — A01:2025
 
 **File:** tutti i route
@@ -934,6 +953,7 @@ router.put('/:id', requireAuth, requireRole('responsabile', 'caposquadra'), asyn
 
 ---
 
+<a name="v-20"></a>
 #### V-20 — SELECT * + IDOR su Badge/Operai/Dashboard `HIGH` — A02:2025
 
 **File:** `badgeRespRoutes.js`, `operaiRoutes.js`, `cantiereDashRoutes.js`
