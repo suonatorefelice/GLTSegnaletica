@@ -63,16 +63,16 @@ La pipeline GitHub Actions esegue **9 job automatizzati** ad ogni push su `maste
 ```
 [1] test (Jest 163 TC + coverage)
       │
-      ├──▶ [2a] sonarcloud   — SAST + Quality Gate        (BLOCCA)
-      ├──▶ [2b] semgrep      — SAST OWASP patterns        (report-only)
-      ├──▶ [2c] snyk         — Dependency vulnerability   (BLOCCA HIGH+)
-      └──▶ [2d] gitguardian  — Secret scanning            (BLOCCA)
+      ├──▶ [2a] sonarcloud   — SAST + Quality Gate        
+      ├──▶ [2b] semgrep      — SAST OWASP patterns        
+      ├──▶ [2c] snyk         — Dependency vulnerability   
+      └──▶ [2d] gitguardian  — Secret scanning            
                 │
                 ▼
          [3] docker-build
                 │
-                ├──▶ [4a] trivy  — Container CVE scan     (BLOCCA CRITICAL/HIGH)
-                └──▶ [4b] zap    — DAST scan              (report-only)
+                ├──▶ [4a] trivy  — Container CVE scan    
+                └──▶ [4b] zap    — DAST scan              
                               │
                               ▼
                      [5] docker-push → DockerHub
