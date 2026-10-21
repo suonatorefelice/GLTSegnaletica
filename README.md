@@ -173,7 +173,7 @@ I test coprono 15 categorie: SQLi, IDOR, JWT attacks, RBAC, brute force, mass as
 
 ## Documentazione
 
-📄 [Security Report v9.1](SECURITY_REPORT_v2.md) — analisi completa: 20 vulnerabilità identificate e risolte, SAST/DAST/SCA, rischi residui accettati.
+📄 [Security Report](SECURITY_REPORT_v2.md) — analisi completa: 20 vulnerabilità identificate e risolte, SAST/DAST/SCA, rischi residui accettati.
 
 ---
 
